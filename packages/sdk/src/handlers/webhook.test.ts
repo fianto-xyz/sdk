@@ -70,6 +70,7 @@ it('calls each new callback for its event', async () => {
     ['invoice.voided', 'onInvoiceVoided'],
     ['invoice.payment_recorded', 'onInvoicePaymentRecorded'],
     ['credit_note.issued', 'onCreditNoteIssued'],
+    ['transfer.refund_due', 'onTransferRefundDue'],
   ] as const;
   for (const [type, name] of cases) {
     const callback = vi.fn();
@@ -108,14 +109,14 @@ it('maps every event type to exactly one callback', async () => {
       'onSubscriptionCreated', 'onSubscriptionRenewed',
       'onSubscriptionPastDue', 'onSubscriptionPaymentFailed', 'onSubscriptionEnded',
       'onSubscriptionCancelScheduled', 'onSubscriptionCancelWithdrawn', 'onInvoiceIssued', 'onInvoicePaid',
-      'onInvoiceVoided', 'onInvoicePaymentRecorded', 'onCreditNoteIssued', 'onTestEvent',
+      'onInvoiceVoided', 'onInvoicePaymentRecorded', 'onCreditNoteIssued', 'onTransferRefundDue', 'onTestEvent',
     ].map((name) => [name, () => { seen.push(name); }]),
   );
   const handler = createWebhookHandler({ secret, ...callbacks });
   const { WEBHOOK_EVENT_TYPES } = await import('../webhooks/events.js');
   for (const type of WEBHOOK_EVENT_TYPES) await handler(await post(sampleEvent(type)));
-  expect(new Set(seen).size).toBe(21);
-  expect(seen).toHaveLength(21);
+  expect(new Set(seen).size).toBe(22);
+  expect(seen).toHaveLength(22);
 });
 
 it('reports a throwing callback or onEvent to onError with the event', async () => {

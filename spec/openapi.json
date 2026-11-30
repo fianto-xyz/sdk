@@ -1926,6 +1926,8 @@
                   "service_busy",
                   "session_not_cancelable",
                   "session_not_reissuable",
+                  "solana_pay_key_invalid",
+                  "solana_pay_unavailable",
                   "subscription_already_ended",
                   "subscription_busy",
                   "subscription_ended_not_closed",
@@ -4320,6 +4322,63 @@
         },
         "required": [
           "message"
+        ],
+        "type": "object"
+      },
+      "TransferRefundDuePayload": {
+        "description": "`transfer.refund_due` (spec 6.5): Fianto forwarded money of a transfer to the merchant that the payer is owed back (overpaid, short, late, duplicate, or SOL sent by mistake). The merchant refunds the payer outside Fianto. Published once per refund item, when it is released to the merchant (at once, or once an admin cleared a screening hold).",
+        "properties": {
+          "checkout_session_id": {
+            "description": "The checkout session the transfer was made for (`fian_cs_…`).",
+            "type": "string"
+          },
+          "order_id": {
+            "description": "The merchant's own order id of that session.",
+            "type": "string"
+          },
+          "payer_email": {
+            "description": "The payer's email, only when the payer gave one.",
+            "type": "string"
+          },
+          "refund_item": {
+            "properties": {
+              "amount": {
+                "description": "Base units: USDC 6-decimal base units, except a `sol` item, which is in lamports (9 decimals).",
+                "type": "string"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "description": "`fian_tri_…`, the id the merchant's refund list shows.",
+                "type": "string"
+              },
+              "kind": {
+                "description": "`overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order was paid another way), `sol` (SOL was sent).",
+                "enum": [
+                  "overpaid",
+                  "short",
+                  "late",
+                  "duplicate",
+                  "sol"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "amount",
+              "created_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "refund_item",
+          "checkout_session_id",
+          "order_id"
         ],
         "type": "object"
       }
@@ -6788,6 +6847,57 @@
                   },
                   "type": {
                     "const": "test.event"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "timestamp",
+                  "network",
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Any 2xx acknowledges the delivery."
+          }
+        },
+        "summary": "Delivered with webhook-id, webhook-timestamp and webhook-signature (Standard Webhooks)."
+      }
+    },
+    "transfer.refund_due": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "$ref": "#/components/schemas/TransferRefundDuePayload"
+                  },
+                  "id": {
+                    "pattern": "^evt_[0-9a-f]{32}$",
+                    "type": "string"
+                  },
+                  "network": {
+                    "description": "The network this deployment runs on: `mainnet` or `devnet` (the sandbox).",
+                    "enum": [
+                      "devnet",
+                      "mainnet"
+                    ],
+                    "type": "string"
+                  },
+                  "timestamp": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "type": {
+                    "const": "transfer.refund_due"
                   }
                 },
                 "required": [

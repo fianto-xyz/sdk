@@ -7,7 +7,7 @@ import { expectTypeOf } from 'vitest';
 import type { PaymentCard } from '../types.js';
 import {
   isKnownEventType, refundDelta, sampleEvent, verifyWebhook,
-  type FiantoWebhookEvent, type PaymentDisputedEvent, type PaymentRefundedEvent, type UnknownWebhookEvent, type WebhookEvent,
+  type FiantoWebhookEvent, type PaymentDisputedEvent, type PaymentRefundedEvent, type TransferRefundDueEvent, type UnknownWebhookEvent, type WebhookEvent,
   type WebhookEventMap, type WebhookEventOf, type WebhookEventType,
 } from './index.js';
 
@@ -149,6 +149,15 @@ declare const creditNote: WebhookEventOf<'credit_note.issued'>;
 expectTypeOf(invoicePaid.data.total).toEqualTypeOf<string>();
 expectTypeOf(creditNote.data.kind).toEqualTypeOf<'invoice' | 'credit_note'>();
 expectTypeOf(recorded.data.external_payment_id).toEqualTypeOf<string>();
+
+declare const refundDue: WebhookEventOf<'transfer.refund_due'>;
+expectTypeOf(refundDue.data).toEqualTypeOf<TransferRefundDueEvent>();
+expectTypeOf(refundDue.data.refund_item.kind).toEqualTypeOf<'overpaid' | 'short' | 'late' | 'duplicate' | 'sol'>();
+expectTypeOf(refundDue.data.refund_item.amount).toEqualTypeOf<string>();
+expectTypeOf(refundDue.data.order_id).toEqualTypeOf<string>();
+expectTypeOf(refundDue.data.payer_email).toEqualTypeOf<string | undefined>();
+// @ts-expect-error a refund_due event has no payment key.
+void refundDue.data.payment;
 
 // sampleEvent's `method` is offered only where the event has that form.
 sampleEvent('order.paid', { method: 'card' });

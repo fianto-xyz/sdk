@@ -1499,6 +1499,56 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
+    "transfer.refund_due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delivered with webhook-id, webhook-timestamp and webhook-signature (Standard Webhooks). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["TransferRefundDuePayload"];
+                        id: string;
+                        /**
+                         * @description The network this deployment runs on: `mainnet` or `devnet` (the sandbox).
+                         * @enum {string}
+                         */
+                        network: "devnet" | "mainnet";
+                        /** Format: date-time */
+                        timestamp: string;
+                        /** @constant */
+                        type: "transfer.refund_due";
+                    };
+                };
+            };
+            responses: {
+                /** @description Any 2xx acknowledges the delivery. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface components {
     schemas: {
@@ -2011,7 +2061,7 @@ export interface components {
         };
         Error: {
             /** @description Known codes are listed; treat any other string as an unknown error. 503 `checkout_busy` (the /v1/checkout-sessions routes) and 503 `service_busy` (every other route) mean the database was too busy to start the request (this used to be a 500): retry after `Retry-After`. A Solana read the platform has no capacity for stays 409 `checkout_unavailable` with `Retry-After`. `insufficient_sol`: Deprecated: never returned since 2026-10 (Fianto pays network fees). */
-            code: ("already_subscribed" | "already_subscribed_on_chain" | "amount_not_allowed" | "amount_or_price_required" | "amount_out_of_range" | "api_key_wrong_network" | "body_too_deep" | "build_limit_reached" | "cancel_at_invalid" | "checkout_amount_changed" | "checkout_busy" | "checkout_link_invalid" | "checkout_link_outdated" | "checkout_session_closed" | "checkout_session_expired" | "checkout_session_not_found" | "checkout_unavailable" | "checkout_wallet_required" | "client_ip_invalid" | "cursor_invalid" | "customer_not_found" | "discount_not_allowed_for_document" | "discount_unavailable" | "event_not_found" | "expires_at_out_of_range" | "gateway_not_offered" | "idempotency_key_invalid" | "idempotency_key_required" | "idempotency_key_reused" | "idempotency_request_in_progress" | "idempotency_response_unreadable" | "insufficient_sol" | "insufficient_usdc" | "internal_error" | "invalid_api_credentials" | "invalid_json" | "invoice_not_found" | "merchant_not_approved" | "merchant_token_account_missing" | "mode_not_supported" | "not_found" | "order_already_paid" | "order_id_in_use" | "order_not_found" | "payer_is_merchant" | "payer_token_account_frozen" | "payer_token_account_missing" | "payload_too_large" | "payment_in_progress" | "payment_method_unavailable" | "payment_not_found" | "plan_limit_reached" | "price_ended" | "price_id_required" | "price_not_found" | "price_not_recurring" | "price_type_mismatch" | "product_ended" | "product_not_found" | "rate_limited" | "service_busy" | "session_not_cancelable" | "session_not_reissuable" | "subscription_already_ended" | "subscription_busy" | "subscription_ended_not_closed" | "subscription_not_found" | "subscription_plan_failed" | "subscription_preparing" | "subscription_winding_down" | "subscriptions_paused" | "too_close_to_expiry" | "too_many_probes" | "transaction_expired" | "transaction_mismatch" | "transaction_would_fail" | "url_insecure" | "validation_failed" | "wallet_blocked" | "wallet_invalid" | "webhook_endpoint_not_active") | string;
+            code: ("already_subscribed" | "already_subscribed_on_chain" | "amount_not_allowed" | "amount_or_price_required" | "amount_out_of_range" | "api_key_wrong_network" | "body_too_deep" | "build_limit_reached" | "cancel_at_invalid" | "checkout_amount_changed" | "checkout_busy" | "checkout_link_invalid" | "checkout_link_outdated" | "checkout_session_closed" | "checkout_session_expired" | "checkout_session_not_found" | "checkout_unavailable" | "checkout_wallet_required" | "client_ip_invalid" | "cursor_invalid" | "customer_not_found" | "discount_not_allowed_for_document" | "discount_unavailable" | "event_not_found" | "expires_at_out_of_range" | "gateway_not_offered" | "idempotency_key_invalid" | "idempotency_key_required" | "idempotency_key_reused" | "idempotency_request_in_progress" | "idempotency_response_unreadable" | "insufficient_sol" | "insufficient_usdc" | "internal_error" | "invalid_api_credentials" | "invalid_json" | "invoice_not_found" | "merchant_not_approved" | "merchant_token_account_missing" | "mode_not_supported" | "not_found" | "order_already_paid" | "order_id_in_use" | "order_not_found" | "payer_is_merchant" | "payer_token_account_frozen" | "payer_token_account_missing" | "payload_too_large" | "payment_in_progress" | "payment_method_unavailable" | "payment_not_found" | "plan_limit_reached" | "price_ended" | "price_id_required" | "price_not_found" | "price_not_recurring" | "price_type_mismatch" | "product_ended" | "product_not_found" | "rate_limited" | "service_busy" | "session_not_cancelable" | "session_not_reissuable" | "solana_pay_key_invalid" | "solana_pay_unavailable" | "subscription_already_ended" | "subscription_busy" | "subscription_ended_not_closed" | "subscription_not_found" | "subscription_plan_failed" | "subscription_preparing" | "subscription_winding_down" | "subscriptions_paused" | "too_close_to_expiry" | "too_many_probes" | "transaction_expired" | "transaction_mismatch" | "transaction_would_fail" | "url_insecure" | "validation_failed" | "wallet_blocked" | "wallet_invalid" | "webhook_endpoint_not_active") | string;
             details?: string[];
             error: string;
             field?: string;
@@ -2663,6 +2713,28 @@ export interface components {
         /** @description The `test.event` webhook's `data`. */
         TestEventPayload: {
             message: string;
+        };
+        /** @description `transfer.refund_due` (spec 6.5): Fianto forwarded money of a transfer to the merchant that the payer is owed back (overpaid, short, late, duplicate, or SOL sent by mistake). The merchant refunds the payer outside Fianto. Published once per refund item, when it is released to the merchant (at once, or once an admin cleared a screening hold). */
+        TransferRefundDuePayload: {
+            /** @description The checkout session the transfer was made for (`fian_cs_…`). */
+            checkout_session_id: string;
+            /** @description The merchant's own order id of that session. */
+            order_id: string;
+            /** @description The payer's email, only when the payer gave one. */
+            payer_email?: string;
+            refund_item: {
+                /** @description Base units: USDC 6-decimal base units, except a `sol` item, which is in lamports (9 decimals). */
+                amount: string;
+                /** Format: date-time */
+                created_at: string;
+                /** @description `fian_tri_…`, the id the merchant's refund list shows. */
+                id: string;
+                /**
+                 * @description `overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order was paid another way), `sol` (SOL was sent).
+                 * @enum {string}
+                 */
+                kind: "overpaid" | "short" | "late" | "duplicate" | "sol";
+            };
         };
     };
     responses: {

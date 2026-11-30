@@ -139,7 +139,7 @@ it('refuses a method the event type has no sample for', () => {
   expect(() => sampleEvent('payment.disputed', { method: 'crypto' })).toThrow(/payment\.disputed/);
   // @ts-expect-error an expired order was never paid, so it has no card form.
   expect(() => sampleEvent('order.expired', { method: 'card' })).toThrow(/order\.expired/);
-  for (const type of ['test.event', 'invoice.issued', 'invoice.paid', 'invoice.voided', 'invoice.payment_recorded', 'credit_note.issued'] as const) {
+  for (const type of ['test.event', 'invoice.issued', 'invoice.paid', 'invoice.voided', 'invoice.payment_recorded', 'credit_note.issued', 'transfer.refund_due'] as const) {
     // @ts-expect-error no payment method on these events.
     expect(() => sampleEvent(type, { method: 'card' }), type).toThrow(FiantoError);
   }
@@ -151,6 +151,20 @@ it('stamps the sample network inside invoice payloads too', () => {
   expect(sampleEvent('invoice.paid', { network: 'devnet' }).data.network).toBe('devnet');
   expect(sampleEvent('invoice.payment_recorded', { network: 'devnet' }).data.network).toBe('devnet');
   expect(sampleEvent('credit_note.issued').data).toMatchObject({ object: 'credit_note', kind: 'credit_note', status: 'issued', credits: 'fian_inv_sample' });
+});
+
+it('builds a transfer.refund_due sample for one refund item', () => {
+  const { data } = sampleEvent('transfer.refund_due');
+  expect(data).toEqual({
+    refund_item: { id: 'fian_tri_sample', kind: 'overpaid', amount: '2000000', created_at: '2026-09-28T10:00:00.000Z' },
+    checkout_session_id: 'fian_cs_sample', order_id: 'sample_order_1001', payer_email: 'payer@example.com',
+  });
+  // A `sol` item counts lamports, and a payer who gave no email has no payer_email key: both still match the schema.
+  const sol = sampleEvent('transfer.refund_due', { data: { refund_item: { ...data.refund_item, kind: 'sol', amount: '2039280' } } });
+  validateToday('transfer.refund_due', sol);
+  const { payer_email: _omitted, ...noEmail } = sol.data;
+  validateToday('transfer.refund_due', { ...sol, data: noEmail });
+  expect(sol.data.refund_item).toMatchObject({ kind: 'sol', amount: '2039280' });
 });
 
 it('is deterministic and applies overrides', () => {

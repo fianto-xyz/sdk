@@ -29,6 +29,8 @@ export interface WebhookCallbacks {
   onInvoiceVoided?: Callback<'invoice.voided'>;
   onInvoicePaymentRecorded?: Callback<'invoice.payment_recorded'>;
   onCreditNoteIssued?: Callback<'credit_note.issued'>;
+  /** Once per refund item: the payer of a Pay by transfer payment is owed `refund_item.amount` back; see `TransferRefundDueEvent`. */
+  onTransferRefundDue?: Callback<'transfer.refund_due'>;
   onTestEvent?: Callback<'test.event'>;
 }
 
@@ -90,6 +92,7 @@ const CALLBACKS: { [K in WebhookEventType]: keyof WebhookCallbacks } = {
   'invoice.voided': 'onInvoiceVoided',
   'invoice.payment_recorded': 'onInvoicePaymentRecorded',
   'credit_note.issued': 'onCreditNoteIssued',
+  'transfer.refund_due': 'onTransferRefundDue',
   'test.event': 'onTestEvent',
 };
 

@@ -412,7 +412,7 @@ plain record. Verification hashes the exact bytes you pass — reading the body 
 `subscription.created`, `subscription.renewed`, `subscription.past_due`,
 `subscription.payment_failed`, `subscription.ended`, `subscription.cancel_scheduled`,
 `subscription.cancel_withdrawn`, `invoice.issued`, `invoice.paid`, `invoice.voided`,
-`invoice.payment_recorded`, `credit_note.issued`, `test.event`, plus `endpoint.verification` (answered
+`invoice.payment_recorded`, `credit_note.issued`, `transfer.refund_due`, `test.event`, plus `endpoint.verification` (answered
 automatically by `createWebhookHandler`, see below). `verifyWebhook`'s return type (`WebhookEvent`)
 is a closed union of exactly these, so `switch (event.type)` narrows `event.data` with no cast —
 but fianto may add event types after this SDK version ships, and a newer one still arrives at
@@ -486,6 +486,7 @@ One callback per event type, each typed with that event:
 | `onSubscriptionEnded` / `onSubscriptionCancelScheduled` / `onSubscriptionCancelWithdrawn` | `subscription.ended` / `.cancel_scheduled` / `.cancel_withdrawn` |
 | `onInvoiceIssued` / `onInvoicePaid` / `onInvoiceVoided` / `onInvoicePaymentRecorded` | `invoice.issued` / `.paid` / `.voided` / `.payment_recorded` |
 | `onCreditNoteIssued` | `credit_note.issued` |
+| `onTransferRefundDue` | `transfer.refund_due` (a Pay by transfer payer is owed money back; `refund_item.amount` is lamports for `kind: 'sol'`, else USDC base units) |
 | `onTestEvent` | `test.event` |
 
 A type this SDK version does not know reaches `onEvent` only.

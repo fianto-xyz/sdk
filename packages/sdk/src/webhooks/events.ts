@@ -102,6 +102,18 @@ export type PaymentRefundedEvent = { payment: EventPayment; refund: S['PaymentRe
 /** `payment.disputed`: a card payment and its dispute, on a new dispute and on each change of its status. */
 export type PaymentDisputedEvent = { payment: Omit<CardPayment, 'network'>; dispute: S['PaymentDisputedPayload']['dispute'] };
 
+/**
+ * `transfer.refund_due`: money from a Pay by transfer payment reached the merchant's wallet that the payer is owed
+ * back. Sent exactly once per refund item, when the item is released to the merchant (at once, or once a screening
+ * hold on the transfer is cleared). `refund_item.kind`: `overpaid` (more than the total arrived), `short` (the window
+ * ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order
+ * was paid another way) or `sol` (SOL was sent). `refund_item.amount` is in base units: USDC (6 decimals), except a
+ * `sol` item, which is in lamports (9 decimals), so never pass a `sol` amount to `money.format`. `order_id` is the
+ * merchant's own order id of the checkout session; `payer_email` is present only when the payer gave one. fianto
+ * does not send the refund: the merchant refunds the payer.
+ */
+export type TransferRefundDueEvent = S['TransferRefundDuePayload'];
+
 export interface WebhookEventMap {
   'checkout.session.completed': SessionEvent;
   'checkout.session.expired': SessionEvent;
@@ -123,6 +135,7 @@ export interface WebhookEventMap {
   'invoice.voided': S['InvoiceEventPayload'];
   'invoice.payment_recorded': S['InvoicePaymentRecordedPayload'];
   'credit_note.issued': S['InvoiceEventPayload'];
+  'transfer.refund_due': TransferRefundDueEvent;
   'test.event': S['TestEventPayload'];
 }
 
@@ -189,6 +202,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'subscription.created', 'subscription.renewed', 'subscription.past_due', 'subscription.payment_failed',
   'subscription.ended', 'subscription.cancel_scheduled', 'subscription.cancel_withdrawn',
   'invoice.issued', 'invoice.paid', 'invoice.voided', 'invoice.payment_recorded', 'credit_note.issued',
+  'transfer.refund_due',
   'test.event',
 ] as const satisfies readonly WebhookEventType[];
 

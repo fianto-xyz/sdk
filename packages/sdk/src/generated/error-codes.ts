@@ -66,6 +66,8 @@ export const ErrorCode = {
   ServiceBusy: 'service_busy',
   SessionNotCancelable: 'session_not_cancelable',
   SessionNotReissuable: 'session_not_reissuable',
+  SolanaPayKeyInvalid: 'solana_pay_key_invalid',
+  SolanaPayUnavailable: 'solana_pay_unavailable',
   SubscriptionAlreadyEnded: 'subscription_already_ended',
   SubscriptionBusy: 'subscription_busy',
   SubscriptionEndedNotClosed: 'subscription_ended_not_closed',

@@ -222,6 +222,7 @@ const METHODS = {
   'invoice.voided': [],
   'invoice.payment_recorded': [],
   'credit_note.issued': [],
+  'transfer.refund_due': [],
   'test.event': [],
 } as const satisfies { [K in WebhookEventType]: readonly PaymentMethod[] };
 
@@ -255,6 +256,11 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
     amount: '4000000', amount_paid: '4000000', amount_due: '6000000', signature: SIGNATURE, network,
   }),
   'credit_note.issued': creditNote,
+  // 2 USDC more than the total arrived by transfer: the payer is owed it back.
+  'transfer.refund_due': () => ({
+    refund_item: { id: 'fian_tri_sample', kind: 'overpaid', amount: '2000000', created_at: AT },
+    checkout_session_id: 'fian_cs_sample', order_id: 'sample_order_1001', payer_email: customer.email,
+  }),
   'test.event': () => ({ message: 'This is a test event from fianto.' }),
 };
 
@@ -265,7 +271,7 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
  * `method: 'card'` builds the card form of a payment, order, session or subscription event (US
  * dollars, no Fianto fee (fees "0"), no signature, no wallet, a Visa ending 4242); the default is crypto, except
  * for `payment.disputed`, which only a card payment can be. A type with no such form
- * (`order.expired` by card, `payment.disputed` by crypto, invoice events, `test.event`) refuses
+ * (`order.expired` by card, `payment.disputed` by crypto, invoice events, `transfer.refund_due`, `test.event`) refuses
  * it: a type error in TypeScript, and a `FiantoError` at runtime.
  */
 export function sampleEvent<T extends WebhookEventType>(
