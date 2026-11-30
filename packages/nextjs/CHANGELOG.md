@@ -1,5 +1,12 @@
 # @fianto/nextjs
 
+## 0.8.0
+
+### Patch Changes
+
+- Updated dependencies [9c4cd29]
+  - @fianto/sdk@0.8.0
+
 ## 0.7.0
 
 ### Patch Changes
