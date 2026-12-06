@@ -1,5 +1,7 @@
-import { isFiantoError, type Fianto, type Network, type PaymentMethod } from '@fianto/sdk';
-import { isKnownEventType, sampleEvent, signWebhook, WEBHOOK_EVENT_TYPES } from '@fianto/sdk/webhooks';
+import { isFiantoError, type Fianto, type Network } from '@fianto/sdk';
+import {
+  isKnownEventType, sampleEvent, signWebhook, WEBHOOK_EVENT_TYPES, type SampleMethod, type WebhookEventType,
+} from '@fianto/sdk/webhooks';
 import { UsageError } from '../config.js';
 import { isLoopbackUrl } from '../loopback.js';
 import type { Deps } from '../main.js';
@@ -19,7 +21,7 @@ export interface TriggerOptions {
   /** Network stamped on the local sample (the resolved `--network`/`FIANTO_NETWORK`); default mainnet. */
   network?: Network;
   /** `--method`: which rail the local sample is for (`card` or `crypto`); default the type's own. */
-  method?: PaymentMethod;
+  method?: SampleMethod<WebhookEventType>;
 }
 
 /**

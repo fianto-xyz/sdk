@@ -33,7 +33,7 @@ const FIGURES = {
 
 /** What every builder gets: the rail to sample and the network the envelope names. */
 interface Context {
-  method: PaymentMethod;
+  method: SampleRail;
   network: Network;
 }
 
@@ -229,6 +229,9 @@ const METHODS = {
 /** The `method` values `sampleEvent(type, { method })` accepts for `T` (never for a type with no payment). */
 export type SampleMethod<T extends WebhookEventType> = (typeof METHODS)[T][number];
 
+/** Every rail some type has a sample for (a `PaymentMethod` with no sample yet is left out). */
+type SampleRail = SampleMethod<WebhookEventType>;
+
 const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] } = {
   'checkout.session.completed': (c) => session('COMPLETED', c),
   'checkout.session.expired': (c) => session('EXPIRED', c),
@@ -284,7 +287,7 @@ export function sampleEvent<T extends WebhookEventType>(
     method?: SampleMethod<T>;
   } = {},
 ): WebhookEventOf<T> {
-  const methods: readonly PaymentMethod[] = METHODS[type];
+  const methods: readonly SampleRail[] = METHODS[type];
   const method = overrides.method ?? methods[0] ?? 'crypto';
   if (overrides.method !== undefined && !methods.includes(overrides.method)) {
     throw new FiantoError(

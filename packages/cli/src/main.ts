@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import { isAPIError, isFiantoError, type Fianto, type PaymentMethod } from '@fianto/sdk';
+import { isAPIError, isFiantoError, type Fianto } from '@fianto/sdk';
+import type { SampleMethod, WebhookEventType } from '@fianto/sdk/webhooks';
 import { eventsGet } from './commands/events-get.js';
 import { eventsList } from './commands/events-list.js';
 import { eventsTail } from './commands/events-tail.js';
@@ -172,7 +173,7 @@ async function dispatchEvents(rest: string[], values: Flags, deps: Deps): Promis
   throw new UsageError(`Unknown command: events ${sub ?? ''}`.trimEnd());
 }
 
-function parseMethod(raw: string | undefined): PaymentMethod | undefined {
+function parseMethod(raw: string | undefined): SampleMethod<WebhookEventType> | undefined {
   if (raw === undefined || raw === 'crypto' || raw === 'card') return raw;
   throw new UsageError(`Invalid --method (${raw}): expected crypto or card.`);
 }

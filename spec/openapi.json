@@ -532,10 +532,11 @@
               "gateway": {
                 "anyOf": [
                   {
-                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                     "enum": [
                       "solana",
-                      "stripe"
+                      "stripe",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -553,10 +554,11 @@
               "method": {
                 "anyOf": [
                   {
-                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                     "enum": [
                       "crypto",
-                      "card"
+                      "card",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -735,10 +737,11 @@
             "type": "string"
           },
           "gateway": {
-            "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+            "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
             "enum": [
               "solana",
-              "stripe"
+              "stripe",
+              "paypal"
             ],
             "type": "string"
           },
@@ -746,10 +749,11 @@
             "type": "string"
           },
           "method": {
-            "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+            "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
             "enum": [
               "crypto",
-              "card"
+              "card",
+              "paypal"
             ],
             "type": "string"
           },
@@ -1212,10 +1216,11 @@
               {
                 "properties": {
                   "gateway": {
-                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                     "enum": [
                       "solana",
-                      "stripe"
+                      "stripe",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -1223,10 +1228,11 @@
                     "type": "string"
                   },
                   "method": {
-                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                     "enum": [
                       "crypto",
-                      "card"
+                      "card",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -1412,7 +1418,7 @@
                 "type": "null"
               }
             ],
-            "description": "A card subscription's card (its newest saved card); null for crypto, and for a card subscription with no saved card recorded. Never a card number."
+            "description": "A card subscription's card (its newest saved card); null for crypto and for a PayPal subscription, and for a card subscription with no saved card recorded. Never a card number."
           },
           "created_at": {
             "format": "date-time",
@@ -1540,10 +1546,11 @@
             "type": "string"
           },
           "gateway": {
-            "description": "Who charges it: \"solana\" (on chain) or \"stripe\" (the merchant's Stripe). Plan 7, additive.",
+            "description": "Who charges it: \"solana\" (on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal). Plan 7, additive.",
             "enum": [
               "solana",
-              "stripe"
+              "stripe",
+              "paypal"
             ],
             "type": "string"
           },
@@ -1608,10 +1615,11 @@
             "type": "object"
           },
           "method": {
-            "description": "How the payer pays: \"crypto\" or \"card\". A card subscription is in `currency` \"USD\" with `fee_amount` and `network_fee_amount` \"0\" (fianto takes no fee on card), `plan_id` null and `customer.wallet` null.",
+            "description": "How the payer pays: \"crypto\", \"card\" or \"paypal\". A card or PayPal subscription is in `currency` \"USD\" with `fee_amount` and `network_fee_amount` \"0\" (fianto takes no fee on card or PayPal), `plan_id` null and `customer.wallet` null.",
             "enum": [
               "crypto",
-              "card"
+              "card",
+              "paypal"
             ],
             "type": "string"
           },
@@ -1633,6 +1641,61 @@
           },
           "order_id": {
             "type": "string"
+          },
+          "paypal_account": {
+            "anyOf": [
+              {
+                "description": "The PayPal account a v1 subscription is charged on: its email at PayPal, when it was saved and what the payer agreed to.",
+                "properties": {
+                  "consent": {
+                    "anyOf": [
+                      {
+                        "description": "What a payer agreed to when saving a PayPal account: the wording's version, the exact sentence, and when.",
+                        "properties": {
+                          "at": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "text",
+                          "at"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The sentence the payer accepted when saving it; null when none was recorded."
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "saved_at": {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "saved_at",
+                  "consent"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A PayPal subscription only (absent on crypto and card): the PayPal account it is charged on, or null when none is recorded. Additive (PayPal Plan 3 Task 5). Never a PayPal id that can charge."
           },
           "period_hours": {
             "type": "number"
@@ -1811,11 +1874,12 @@
             "items": {
               "enum": [
                 "crypto",
-                "card"
+                "card",
+                "paypal"
               ],
               "type": "string"
             },
-            "maxItems": 2,
+            "maxItems": 3,
             "minItems": 1,
             "type": "array",
             "uniqueItems": true
@@ -1888,6 +1952,7 @@
                   "discount_unavailable",
                   "event_not_found",
                   "expires_at_out_of_range",
+                  "gateway_not_found",
                   "gateway_not_offered",
                   "idempotency_key_invalid",
                   "idempotency_key_required",
@@ -1973,7 +2038,8 @@
           "method": {
             "description": "Set on `payment_method_unavailable`: the requested payment method this session cannot offer.",
             "enum": [
-              "card"
+              "card",
+              "paypal"
             ],
             "type": "string"
           },
@@ -2677,13 +2743,16 @@
             "type": "string"
           },
           "duplicate": {
-            "description": "The payment nobody asked for. A crypto transfer: its `signature`, no `gateway`. A card charge (`gateway: 'stripe'`): `signature` null; fianto refunds it in full automatically.",
+            "description": "The payment nobody asked for. A crypto transfer: its `signature`, no `gateway`. A card charge (`gateway: 'stripe'`) or a PayPal one (`gateway: 'paypal'`): `signature` null; fianto refunds it in full automatically.",
             "properties": {
               "amount": {
                 "type": "string"
               },
               "gateway": {
-                "const": "stripe",
+                "enum": [
+                  "stripe",
+                  "paypal"
+                ],
                 "type": "string"
               },
               "signature": {
@@ -2746,10 +2815,11 @@
               "gateway": {
                 "anyOf": [
                   {
-                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                     "enum": [
                       "solana",
-                      "stripe"
+                      "stripe",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -2768,10 +2838,11 @@
               "method": {
                 "anyOf": [
                   {
-                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                     "enum": [
                       "crypto",
-                      "card"
+                      "card",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -2990,10 +3061,11 @@
               "gateway": {
                 "anyOf": [
                   {
-                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                     "enum": [
                       "solana",
-                      "stripe"
+                      "stripe",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -3012,10 +3084,11 @@
               "method": {
                 "anyOf": [
                   {
-                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                     "enum": [
                       "crypto",
-                      "card"
+                      "card",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -3085,16 +3158,16 @@
         "type": "object"
       },
       "PaymentDisputedPayload": {
-        "description": "`payment.disputed` (Plan 4 Task 4a): the card payment and its dispute.",
+        "description": "`payment.disputed` (Stripe Plan 4 Task 4a; PayPal Plan 2): a card or PayPal payment and its dispute.",
         "properties": {
           "dispute": {
             "properties": {
               "amount": {
-                "description": "What the cardholder disputes, 6-decimal base units of the payment's `currency` (USD).",
+                "description": "What the buyer disputes, 6-decimal base units of the payment's `currency` (USD).",
                 "type": "string"
               },
               "due_by": {
-                "description": "When evidence is due; null when Stripe allows no response.",
+                "description": "When the merchant's answer is due; null when Stripe or PayPal gives no deadline.",
                 "format": "date-time",
                 "type": [
                   "string",
@@ -3102,11 +3175,11 @@
                 ]
               },
               "id": {
-                "description": "`fian_dsp_…`.",
+                "description": "`fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute.",
                 "type": "string"
               },
               "status": {
-                "description": "A payment's dispute as the merchant lists show it (`dispute: { status, dueBy } | null`). Read from `StripeDispute` through the reading domain's own query (rule 7). The status words are the Disputes page's (Plan 4 Task 4a, `stripe/utils/dispute-status.ts` is the stripe domain's own copy and must agree case for case): Stripe's D1 statuses mapped to `needs_response`, `under_review`, `won`, `lost`, `accepted` (lost and accepted by the merchant) and `closed` (`warning_closed`, `prevented`); an unknown status reads `under_review`.",
+                "description": "A payment's dispute as the merchant lists show it (`dispute: { status, dueBy } | null`). Read from `StripeDispute` and `PaypalDispute` through the reading domain's own query (rule 7). The status words are the Disputes page's (Plan 4 Task 4a; PayPal plan ruling R-B): `needs_response`, `under_review`, `won`, `lost`, `accepted` (lost and accepted by the merchant) and `closed`. Each gateway's rows are turned into one gateway-neutral tag row (`cardDisputeTag`, `paypalDisputeTag`), each with its own copy of its domain's word map, pinned equal by that domain's spec (`stripe/utils/dispute-status.spec.ts`, `paypal/utils/disputes.spec.ts`).",
                 "enum": [
                   "needs_response",
                   "under_review",
@@ -3225,10 +3298,11 @@
                 "type": "string"
               },
               "gateway": {
-                "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                 "enum": [
                   "solana",
-                  "stripe"
+                  "stripe",
+                  "paypal"
                 ],
                 "type": "string"
               },
@@ -3236,10 +3310,11 @@
                 "type": "string"
               },
               "method": {
-                "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                 "enum": [
                   "crypto",
-                  "card"
+                  "card",
+                  "paypal"
                 ],
                 "type": "string"
               },
@@ -3439,10 +3514,11 @@
                 "type": "string"
               },
               "gateway": {
-                "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                 "enum": [
                   "solana",
-                  "stripe"
+                  "stripe",
+                  "paypal"
                 ],
                 "type": "string"
               },
@@ -3450,10 +3526,11 @@
                 "type": "string"
               },
               "method": {
-                "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                 "enum": [
                   "crypto",
-                  "card"
+                  "card",
+                  "paypal"
                 ],
                 "type": "string"
               },
@@ -3556,15 +3633,16 @@
                 "type": "string"
               },
               "gateway": {
-                "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                 "enum": [
                   "solana",
-                  "stripe"
+                  "stripe",
+                  "paypal"
                 ],
                 "type": "string"
               },
               "id": {
-                "description": "A card refund's `fian_ref_…`; a recorded crypto refund's id (the console's refund id); a dispute's `fian_dsp_…` (`dispute_lost`, `reversed`); for `failed`, the refund that failed.",
+                "description": "A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during an already-lost dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's.",
                 "type": "string"
               },
               "status": {
@@ -3769,10 +3847,11 @@
               "gateway": {
                 "anyOf": [
                   {
-                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain) or \"stripe\" (the merchant's Stripe).",
+                    "description": "Who moved the money, as v1 names it: \"solana\" (a wallet, on chain), \"stripe\" (the merchant's Stripe) or \"paypal\" (the merchant's PayPal).",
                     "enum": [
                       "solana",
-                      "stripe"
+                      "stripe",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -3791,10 +3870,11 @@
               "method": {
                 "anyOf": [
                   {
-                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana) or \"card\" (stripe).",
+                    "description": "How the payer paid through the gateway, as v1 names it: \"crypto\" (solana), \"card\" (stripe) or \"paypal\" (paypal).",
                     "enum": [
                       "crypto",
-                      "card"
+                      "card",
+                      "paypal"
                     ],
                     "type": "string"
                   },
@@ -3952,7 +4032,7 @@
                 "type": "null"
               }
             ],
-            "description": "Absent on events created before card subscriptions (November 2026); such a subscription is \"solana\" / \"crypto\" with no card."
+            "description": "Absent on events created before card subscriptions (November 2026); such a subscription is \"solana\" / \"crypto\" with no card. Null for a PayPal subscription, which has no card."
           },
           "created_at": {
             "format": "date-time",
@@ -4125,7 +4205,8 @@
             "description": "Absent on events created before card subscriptions (November 2026); such a subscription is \"solana\" / \"crypto\" with no card.",
             "enum": [
               "solana",
-              "stripe"
+              "stripe",
+              "paypal"
             ],
             "type": "string"
           },
@@ -4157,7 +4238,8 @@
             "description": "Absent on events created before card subscriptions (November 2026); such a subscription is \"solana\" / \"crypto\" with no card.",
             "enum": [
               "crypto",
-              "card"
+              "card",
+              "paypal"
             ],
             "type": "string"
           },

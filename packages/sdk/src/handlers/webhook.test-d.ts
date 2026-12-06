@@ -45,6 +45,7 @@ createWebhookHandler({
   onPaymentDisputed: (event) => {
     expectTypeOf(event.data).toEqualTypeOf<PaymentDisputedEvent>();
     expectTypeOf(event.data.dispute.due_by).toEqualTypeOf<string | null>();
+    expectTypeOf(event.data.payment.method).toEqualTypeOf<'card' | 'paypal'>();
   },
   onInvoiceIssued: (event) => { expectTypeOf(event.data.status).toEqualTypeOf<'draft' | 'open' | 'paid' | 'void' | 'issued'>(); },
   onInvoicePaid: (event) => { expectTypeOf(event.type).toEqualTypeOf<'invoice.paid'>(); },
@@ -53,5 +54,6 @@ createWebhookHandler({
   onCreditNoteIssued: (event) => { expectTypeOf(event.data.credits).toEqualTypeOf<string | null>(); },
   onOrderPaid: (event) => {
     if (event.data.payment.method === 'card') expectTypeOf(event.data.payment.signature).toEqualTypeOf<null>();
+    else if (event.data.payment.method === 'paypal') expectTypeOf(event.data.payment.gateway).toEqualTypeOf<'paypal'>();
   },
 });

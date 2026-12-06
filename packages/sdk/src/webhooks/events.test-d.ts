@@ -70,12 +70,21 @@ export function narrowsAnOldOrderEventWithNoMethodAsCrypto(): void {
     expectTypeOf(payment.signature).toEqualTypeOf<string>();
     expectTypeOf(payment.gateway).toEqualTypeOf<'solana' | undefined>();
   }
-  if (payment.method !== 'card' && payment.id !== null) {
+  if (payment.method !== 'card' && payment.method !== 'paypal' && payment.id !== null) {
     expectTypeOf(payment.signature).toEqualTypeOf<string>();
   }
   if (payment.method === 'card') {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
     expectTypeOf(payment.gateway).toEqualTypeOf<'stripe'>();
+  }
+  if (payment.method === 'paypal') {
+    expectTypeOf(payment.signature).toEqualTypeOf<null>();
+    expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
+    expectTypeOf(payment.id).toEqualTypeOf<string>();
+  }
+  // "card, else crypto" is no longer enough: a PayPal payment is not card and has no signature.
+  if (payment.method !== 'card' && payment.id !== null) {
+    expectTypeOf(payment.signature).toEqualTypeOf<string | null>();
   }
   if (payment.id === null) {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
@@ -94,6 +103,14 @@ void cardWithSignature;
 // @ts-expect-error a crypto payment always has its signature.
 const cryptoWithoutSignature: WebhookEventMap['order.paid']['payment'] = { id: 'fian_pay_1', signature: null, gateway: 'solana', method: 'crypto' };
 void cryptoWithoutSignature;
+const paypalPayment: WebhookEventMap['order.paid']['payment'] = { id: 'fian_pay_1', signature: null, gateway: 'paypal', method: 'paypal' };
+void paypalPayment;
+// @ts-expect-error a PayPal payment has no signature.
+const paypalWithSignature: WebhookEventMap['order.paid']['payment'] = { id: 'fian_pay_1', signature: 'sig', gateway: 'paypal', method: 'paypal' };
+void paypalWithSignature;
+// @ts-expect-error a PayPal payment never names the Stripe gateway.
+const paypalViaStripe: WebhookEventMap['order.paid']['payment'] = { id: 'fian_pay_1', signature: null, gateway: 'stripe', method: 'paypal' };
+void paypalViaStripe;
 
 declare const sessionCompleted: WebhookEventOf<'checkout.session.completed'>;
 export function narrowsTheSessionEventPayment(): void {
@@ -101,6 +118,10 @@ export function narrowsTheSessionEventPayment(): void {
   if (payment.method === 'card') {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
     expectTypeOf(payment.status).toEqualTypeOf<'PROCESSING' | 'CONFIRMED' | 'SUCCEEDED' | 'FAILED' | undefined>();
+  }
+  if (payment.method === 'paypal') {
+    expectTypeOf(payment.signature).toEqualTypeOf<null>();
+    expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
   }
   // The session event keeps the all-null payment (the v1 session has `payment: null` instead).
   if (payment.id === null) expectTypeOf(payment.status).toEqualTypeOf<null | undefined>();
@@ -113,6 +134,11 @@ export function narrowsTheSubscriptionEventByMethod(): void {
     expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
     expectTypeOf(data.card).toEqualTypeOf<PaymentCard | null>();
+  } else if (data.method === 'paypal') {
+    expectTypeOf(data.gateway).toEqualTypeOf<'paypal'>();
+    expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
+    expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
+    expectTypeOf(data.card).toEqualTypeOf<null>();
   } else {
     // `method` is absent on an event stored before card subscriptions: still crypto.
     expectTypeOf(data.method).toEqualTypeOf<'crypto' | undefined>();
@@ -124,8 +150,15 @@ export function narrowsTheSubscriptionEventByMethod(): void {
 declare const duplicate: WebhookEventOf<'order.duplicate_payment'>;
 export function narrowsTheDuplicate(): void {
   if (duplicate.data.duplicate.gateway === 'stripe') expectTypeOf(duplicate.data.duplicate.signature).toEqualTypeOf<null>();
+  else if (duplicate.data.duplicate.gateway === 'paypal') expectTypeOf(duplicate.data.duplicate.signature).toEqualTypeOf<null>();
   else expectTypeOf(duplicate.data.duplicate.signature).toEqualTypeOf<string>();
+  expectTypeOf(duplicate.data.duplicate.gateway).toEqualTypeOf<'stripe' | 'paypal' | undefined>();
 }
+const paypalDuplicate: WebhookEventMap['order.duplicate_payment']['duplicate'] = { signature: null, amount: '25000000', gateway: 'paypal' };
+void paypalDuplicate;
+// @ts-expect-error a PayPal duplicate has no signature.
+const paypalDuplicateWithSignature: WebhookEventMap['order.duplicate_payment']['duplicate'] = { signature: 'sig', amount: '1', gateway: 'paypal' };
+void paypalDuplicateWithSignature;
 
 declare const refunded: WebhookEventOf<'payment.refunded'>;
 declare const disputed: WebhookEventOf<'payment.disputed'>;
@@ -135,11 +168,25 @@ export function typesTheRefundAndDisputeEvents(): void {
   expectTypeOf(refunded.data.refund.applied_amount).toEqualTypeOf<string>();
   expectTypeOf(refundDelta(refunded.data)).toEqualTypeOf<bigint>();
   if (refunded.data.payment.method === 'crypto') expectTypeOf(refunded.data.payment.signature).toEqualTypeOf<string>();
+  if (refunded.data.payment.method === 'paypal') {
+    expectTypeOf(refunded.data.payment.signature).toEqualTypeOf<null>();
+    expectTypeOf(refunded.data.payment.card).toEqualTypeOf<null>();
+    expectTypeOf(refunded.data.payment.currency).toEqualTypeOf<'USD'>();
+  }
+  expectTypeOf(refunded.data.refund.gateway).toEqualTypeOf<'solana' | 'stripe' | 'paypal'>();
   // The event's payment is the v1 payment without `network` (the envelope carries it).
   // @ts-expect-error no network inside the event's payment.
   void refunded.data.payment.network;
   expectTypeOf(disputed.data).toEqualTypeOf<PaymentDisputedEvent>();
-  expectTypeOf(disputed.data.payment.method).toEqualTypeOf<'card'>();
+  // A dispute is on a card or a PayPal payment, never a crypto one.
+  expectTypeOf(disputed.data.payment.method).toEqualTypeOf<'card' | 'paypal'>();
+  expectTypeOf(disputed.data.payment.gateway).toEqualTypeOf<'stripe' | 'paypal'>();
+  if (disputed.data.payment.method === 'paypal') {
+    expectTypeOf(disputed.data.payment.card).toEqualTypeOf<null>();
+    expectTypeOf(disputed.data.payment.signature).toEqualTypeOf<null>();
+  } else {
+    expectTypeOf(disputed.data.payment.card).toEqualTypeOf<PaymentCard | null>();
+  }
   expectTypeOf(disputed.data.dispute.status).toEqualTypeOf<'needs_response' | 'under_review' | 'won' | 'lost' | 'accepted' | 'closed'>();
 }
 
@@ -171,17 +218,31 @@ sampleEvent('order.paid', { method: 'paypal' });
 declare const anyType: WebhookEventType;
 sampleEvent(anyType, { method: 'card' });
 
-// The way to branch on the rail: `method === 'card'`, then `else` for crypto. Never test
-// `=== 'crypto'`: an event stored before card payments has no `method` key at all, and such a
-// payment is crypto, so it would fall through both branches.
-export function branchesOnCardThenElse(): void {
+// The way to branch on the rail: `method === 'card'`, then `method === 'paypal'`, then `else`
+// for crypto. Never test `=== 'crypto'`: an event stored before card payments has no `method` key
+// at all, and such a payment is crypto, so it would fall through every branch. And never stop at
+// card-then-else: a PayPal payment would land in the crypto branch with a null signature.
+export function branchesOnCardThenPaypalThenElse(): void {
   const payment = orderPaid.data.payment;
   if (payment.id === null) return;
   if (payment.method === 'card') {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
+  } else if (payment.method === 'paypal') {
+    expectTypeOf(payment.signature).toEqualTypeOf<null>();
+    expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
   } else {
     // Crypto, including an old event with no method key.
     expectTypeOf(payment.signature).toEqualTypeOf<string>();
     expectTypeOf(payment.method).toEqualTypeOf<'crypto' | undefined>();
   }
+}
+
+// The old card-then-else rule: the else branch now holds PayPal too, so its signature may be null.
+export function cardThenElseNoLongerMeansCrypto(): void {
+  const payment = orderPaid.data.payment;
+  if (payment.id === null || payment.method === 'card') return;
+  expectTypeOf(payment.method).toEqualTypeOf<'crypto' | 'paypal' | undefined>();
+  // @ts-expect-error a PayPal payment in the else branch has signature null.
+  const signature: string = payment.signature;
+  void signature;
 }

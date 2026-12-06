@@ -8,7 +8,8 @@ import { expectTypeOf } from 'vitest';
 import type { Fianto } from './client.js';
 import type {
   CardPayment, CardSubscription, CheckoutSession, CheckoutSessionCreateParams, CryptoPayment, CryptoSubscription, FiantoEvent,
-  Order, OrderPayment, PaidSessionPayment, Payment, PaymentCard, PaymentMethod, Subscription,
+  Order, OrderPayment, PaidSessionPayment, Payment, PaymentCard, PaymentMethod, PaypalPayment, PaypalSubscription, Subscription,
+  SubscriptionPaypalAccount,
 } from './types.js';
 import { isEventType } from './webhooks/events.js';
 
@@ -144,6 +145,48 @@ if (payment.method === 'card') {
   // A card payer has no wallet, as on CardSubscription.
   expectTypeOf(payment.customer.wallet).toEqualTypeOf<null>();
 }
+// "makes signature, slot, block_time and card null on the PayPal branch"
+if (payment.method === 'paypal') {
+  expectTypeOf(payment).toEqualTypeOf<PaypalPayment>();
+  expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
+  expectTypeOf(payment.signature).toEqualTypeOf<null>();
+  expectTypeOf(payment.slot).toEqualTypeOf<null>();
+  expectTypeOf(payment.block_time).toEqualTypeOf<null>();
+  expectTypeOf(payment.card).toEqualTypeOf<null>();
+  expectTypeOf(payment.currency).toEqualTypeOf<'USD'>();
+  expectTypeOf(payment.customer.wallet).toEqualTypeOf<null>();
+}
+if (payment.gateway === 'paypal') expectTypeOf(payment.method).toEqualTypeOf<'paypal'>();
+// The old "card, else crypto" rule no longer gives a signature: PayPal is in the else branch.
+if (payment.method !== 'card') {
+  expectTypeOf(payment.method).toEqualTypeOf<'crypto' | 'paypal'>();
+  expectTypeOf(payment.signature).toEqualTypeOf<string | null>();
+}
+
+// An exhaustive switch over the method needs all three cases.
+export function railOf(method: Payment['method']): string {
+  switch (method) {
+    case 'card': return 'card';
+    case 'paypal': return 'paypal';
+    case 'crypto': return 'crypto';
+    default: {
+      const unreachable: never = method;
+      return unreachable;
+    }
+  }
+}
+export function railWithoutPaypal(method: Payment['method']): string {
+  switch (method) {
+    case 'card': return 'card';
+    case 'crypto': return 'crypto';
+    default: {
+      // @ts-expect-error 'paypal' is not handled, so it reaches the never check.
+      const unreachable: never = method;
+      return unreachable;
+    }
+  }
+}
+
 // Without a method check the signature stays `string | null`, as it was on 0.6.0; after a
 // `method === 'crypto'` check it is now `string` (above), which is the gain (Review Focus 1).
 // @ts-expect-error signature is null on the card branch
@@ -155,6 +198,7 @@ expectTypeOf(payment.method).toEqualTypeOf<PaymentMethod>();
 expectTypeOf(payment.currency).toEqualTypeOf<'USDC' | 'USD'>();
 if (payment.method === 'crypto') expectTypeOf(payment.currency).toEqualTypeOf<'USDC'>();
 if (payment.method === 'card') expectTypeOf(payment.currency).toEqualTypeOf<'USD'>();
+if (payment.method === 'paypal') expectTypeOf(payment.currency).toEqualTypeOf<'USD'>();
 // The rest of the payment is the spec's own, unchanged on both branches.
 expectTypeOf<CardPayment['refunded_amount']>().toEqualTypeOf<string>();
 expectTypeOf<CryptoPayment['refund_status']>().toEqualTypeOf<'none' | 'partial' | 'full'>();
@@ -177,7 +221,22 @@ if (subscription.method === 'card') {
   expectTypeOf(subscription.currency).toEqualTypeOf<'USD'>();
   expectTypeOf(subscription.card).toEqualTypeOf<PaymentCard | null>();
   expectTypeOf(subscription.gateway).toEqualTypeOf<'stripe'>();
+  // Only a PayPal subscription has a PayPal account.
+  expectTypeOf(subscription.paypal_account).toEqualTypeOf<undefined>();
 }
+if (subscription.method === 'paypal') {
+  expectTypeOf(subscription).toEqualTypeOf<PaypalSubscription>();
+  expectTypeOf(subscription.customer.wallet).toEqualTypeOf<null>();
+  expectTypeOf(subscription.currency).toEqualTypeOf<'USD'>();
+  expectTypeOf(subscription.card).toEqualTypeOf<null>();
+  expectTypeOf(subscription.gateway).toEqualTypeOf<'paypal'>();
+  expectTypeOf(subscription.paypal_account).toEqualTypeOf<SubscriptionPaypalAccount | null>();
+  if (subscription.paypal_account) {
+    expectTypeOf(subscription.paypal_account.email).toEqualTypeOf<string>();
+    expectTypeOf(subscription.paypal_account.consent).toEqualTypeOf<{ at: string; text: string; version: string } | null>();
+  }
+}
+if (subscription.method === 'crypto') expectTypeOf(subscription.paypal_account).toEqualTypeOf<undefined>();
 expectTypeOf(subscription.customer.email).toEqualTypeOf<string | null>();
 // payment / latest_payment are not narrowed: the top-level `method` says the rail (M3).
 expectTypeOf(subscription.latest_payment).toEqualTypeOf<Subscription['latest_payment']>();
@@ -197,6 +256,13 @@ if (order.payment.method === 'card') {
   expectTypeOf(order.payment.signature).toEqualTypeOf<null>();
   expectTypeOf(order.payment.id).toEqualTypeOf<string>();
 }
+if (order.payment.method === 'paypal') {
+  expectTypeOf(order.payment.signature).toEqualTypeOf<null>();
+  expectTypeOf(order.payment.gateway).toEqualTypeOf<'paypal'>();
+}
+// @ts-expect-error a PayPal order payment has no signature
+const paypalWithSignature: OrderPayment = { id: 'fian_pay_1', signature: 'sig', gateway: 'paypal', method: 'paypal' };
+void paypalWithSignature;
 // @ts-expect-error a paid order payment never mixes the rails
 const mixedOrderPayment: OrderPayment = { id: 'fian_pay_1', signature: 'sig', gateway: 'stripe', method: 'card' };
 void mixedOrderPayment;
@@ -215,15 +281,22 @@ if (session.payment?.method === 'card') {
   expectTypeOf(session.payment.status).toEqualTypeOf<'PROCESSING' | 'CONFIRMED' | 'SUCCEEDED' | 'FAILED'>();
 }
 if (session.payment?.method === 'crypto') expectTypeOf(session.payment.signature).toEqualTypeOf<string>();
+if (session.payment?.method === 'paypal') {
+  expectTypeOf(session.payment.signature).toEqualTypeOf<null>();
+  expectTypeOf(session.payment.gateway).toEqualTypeOf<'paypal'>();
+}
 
 // "autocompletes payment_methods"
 expectTypeOf<NonNullable<CheckoutSessionCreateParams['payment_methods']>>().toEqualTypeOf<PaymentMethod[]>();
 const cardOnly: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['card'] };
 const bothRails: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['crypto', 'card'] };
-void cardOnly; void bothRails;
-// @ts-expect-error 'paypal' is not a payment method
-const paypal: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['paypal'] };
-void paypal;
+const paypalOnly: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['paypal'] };
+const cryptoLess: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['card', 'paypal'] };
+const allRails: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['crypto', 'card', 'paypal'] };
+void cardOnly; void bothRails; void paypalOnly; void cryptoLess; void allRails;
+// @ts-expect-error 'venmo' is not a payment method
+const venmo: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: ['venmo'] };
+void venmo;
 // Edge: an empty list type-checks (the wire schema's minItems cannot be typed); the backend
 // answers 400 validation_failed for it.
 const noMethods: CheckoutSessionCreateParams = { ...amountWithDescription, payment_methods: [] };
@@ -244,6 +317,21 @@ void cardWithSignature;
 // @ts-expect-error a card subscriber has no wallet
 const cardSubscriberWithWallet: CardSubscription['customer'] = { id: null, wallet: 'W', email: null, reference: null };
 void cardSubscriberWithWallet;
+// A PayPal payment: no chain transaction, no card, no wallet.
+const paypalPaymentLiteral: PaypalPayment = {
+  ...anonymousCardPayment, gateway: 'paypal', method: 'paypal', card: null,
+  customer: { id: 'fian_cus_1', wallet: null, email: 'buyer@example.com' },
+};
+void paypalPaymentLiteral;
+// @ts-expect-error a PayPal payment has no card
+const paypalWithCard: PaypalPayment = { ...paypalPaymentLiteral, card: { brand: 'visa', last4: '4242' } };
+void paypalWithCard;
+// @ts-expect-error a PayPal payment has no signature
+const paypalPaymentWithSignature: PaypalPayment = { ...paypalPaymentLiteral, signature: 'sig' };
+void paypalPaymentWithSignature;
+// @ts-expect-error a PayPal subscriber has no wallet
+const paypalSubscriberWithWallet: PaypalSubscription['customer'] = { id: null, wallet: 'W', email: null, reference: null };
+void paypalSubscriberWithWallet;
 // @ts-expect-error a card payer has no wallet
 const cardPayerWithWallet: CardPayment['customer'] = { id: null, wallet: 'W', email: null };
 void cardPayerWithWallet;

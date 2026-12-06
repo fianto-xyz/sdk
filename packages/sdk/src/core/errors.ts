@@ -63,9 +63,10 @@ export class APIError extends FiantoError {
   readonly field: string | undefined;
   readonly details: string[] | undefined;
   /**
-   * The payment method the API refused, on `payment_method_unavailable` (`'card'` today):
-   * `checkoutSessions.create` asked for `payment_methods: ['card']` and no card gateway can
-   * offer this checkout. Undefined on every other error.
+   * The payment method the API refused, on `payment_method_unavailable`: `'card'` or `'paypal'`.
+   * `checkoutSessions.create` left `crypto` out of `payment_methods` and no gateway can offer the
+   * methods it asked for: `'paypal'` when it asked for PayPal but not card, otherwise `'card'`.
+   * Undefined on every other error.
    */
   readonly method: string | undefined;
   readonly requestId: string | undefined;

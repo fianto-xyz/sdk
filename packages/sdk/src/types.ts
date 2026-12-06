@@ -6,11 +6,14 @@ type Query<Op extends keyof operations> = NonNullable<operations[Op]['parameters
 
 export type Application = S['ApiApplicationResponse'];
 
-/** How the payer paid: `crypto` (a wallet, on Solana) or `card` (through the merchant's Stripe). */
-export type PaymentMethod = 'crypto' | 'card';
+/**
+ * How the payer paid: `crypto` (a wallet, on Solana), `card` (through the merchant's Stripe) or
+ * `paypal` (through the merchant's PayPal).
+ */
+export type PaymentMethod = 'crypto' | 'card' | 'paypal';
 
 /**
- * A payload's `currency`: "USDC" (crypto) or "USD" (card), both in 6-decimal base units. Any
+ * A payload's `currency`: "USDC" (crypto) or "USD" (card or PayPal), both in 6-decimal base units. Any
  * other string is accepted too (for example one read back from your own database), so
  * `money.format` still autocompletes the two values; it throws `AmountError` for an unknown one.
  */
@@ -25,14 +28,15 @@ export interface PaymentCard {
 /** A paid order's or session's payment, discriminated by `method` (or `gateway`). */
 type PaidPayment =
   | { id: string; signature: string; gateway: 'solana'; method: 'crypto' }
-  | { id: string; signature: null; gateway: 'stripe'; method: 'card' };
+  | { id: string; signature: null; gateway: 'stripe'; method: 'card' }
+  | { id: string; signature: null; gateway: 'paypal'; method: 'paypal' };
 
 /** An order's payment while nothing pays it: every key is null. */
 type UnpaidPayment = { id: null; signature: null; gateway: null; method: null };
 
 /**
  * `order.payment`: `{ id, signature, gateway, method }`. Check `method` before reading
- * `signature`: it is the Solana signature on `crypto` and null on `card` (no chain
+ * `signature`: it is the Solana signature on `crypto` and null on `card` and `paypal` (no chain
  * transaction). Every key is null while nothing pays the order.
  */
 export type OrderPayment = PaidPayment | UnpaidPayment;
@@ -42,8 +46,8 @@ export type PaidSessionPayment = PaidPayment & { status: S['ApiPaymentResponse']
 
 /**
  * A checkout session. `payment` is null while there is none (v1 never sends the all-null
- * object). `currency` is "USD" when the session is card-only or a card has paid it, otherwise
- * "USDC"; amounts are 6-decimal base units either way, so format them with `money.format`.
+ * object). `currency` is "USD" when the session leaves crypto out of `payment_methods`, or when
+ * a card or PayPal has paid it; otherwise "USDC". Amounts are 6-decimal base units either way, so format them with `money.format`.
  */
 export type CheckoutSession = Omit<S['ApiSessionResponse'], 'payment'> & { payment: PaidSessionPayment | null };
 
@@ -96,13 +100,38 @@ export type CardPayment = Omit<PaymentCommon, 'customer'> & {
   block_time: null;
 };
 
-/** A payment of either rail. Narrow on `method` (or `gateway`) before reading `signature` or `card`. */
-export type Payment = CryptoPayment | CardPayment;
+/**
+ * A payment made through the merchant's PayPal. Like a card payment it has no chain transaction
+ * (`signature`, `slot` and `block_time` are null), `fee_amount` and `network_fee_amount` read "0",
+ * and `customer.wallet` is null. It has no card either: `card` is null. Amounts are 6-decimal base
+ * units of US dollars.
+ */
+export type PaypalPayment = Omit<PaymentCommon, 'customer'> & {
+  gateway: 'paypal';
+  method: 'paypal';
+  currency: 'USD';
+  card: null;
+  customer: S['ApiPaymentResponse']['customer'] & { wallet: null };
+  signature: null;
+  slot: null;
+  block_time: null;
+};
+
+/**
+ * A payment of any rail. Narrow on `method` (or `gateway`) before reading `signature` or `card`:
+ * `if (payment.method === 'card') … else if (payment.method === 'paypal') … else …` (crypto).
+ * An `if card … else` that treats everything else as crypto sends a PayPal payment into the crypto
+ * branch, where its `signature` is null.
+ */
+export type Payment = CryptoPayment | CardPayment | PaypalPayment;
 
 /** An order. `payment` says how it was paid; see `OrderPayment`. */
 export type Order = Omit<S['ApiOrderResponse'], 'payment'> & { payment: OrderPayment };
 
-type SubscriptionCommon = Omit<S['ApiSubscriptionResponse'], 'gateway' | 'method' | 'card' | 'currency' | 'customer'>;
+type SubscriptionCommon = Omit<
+  S['ApiSubscriptionResponse'],
+  'gateway' | 'method' | 'card' | 'currency' | 'customer' | 'paypal_account'
+>;
 type SubscriptionCustomer = S['ApiSubscriptionResponse']['customer'];
 
 /** A subscription charged on Solana from the subscriber's wallet. */
@@ -112,6 +141,8 @@ export type CryptoSubscription = SubscriptionCommon & {
   currency: 'USDC';
   card: null;
   customer: SubscriptionCustomer & { wallet: string };
+  /** Absent: only a PayPal subscription has a PayPal account. */
+  paypal_account?: never;
 };
 
 /**
@@ -124,13 +155,32 @@ export type CardSubscription = SubscriptionCommon & {
   currency: 'USD';
   card: PaymentCard | null;
   customer: SubscriptionCustomer & { wallet: null };
+  /** Absent: only a PayPal subscription has a PayPal account. */
+  paypal_account?: never;
+};
+
+/** The PayPal account a PayPal subscription is charged on (never a PayPal id that can charge). */
+export type SubscriptionPaypalAccount = NonNullable<S['ApiSubscriptionResponse']['paypal_account']>;
+
+/**
+ * A subscription charged through the merchant's PayPal: `currency` "USD", fees "0", `plan_id`
+ * null, `customer.wallet` null and `card` null. `paypal_account` is the PayPal account it is
+ * charged on, or null when none is recorded.
+ */
+export type PaypalSubscription = SubscriptionCommon & {
+  gateway: 'paypal';
+  method: 'paypal';
+  currency: 'USD';
+  card: null;
+  customer: SubscriptionCustomer & { wallet: null };
+  paypal_account: SubscriptionPaypalAccount | null;
 };
 
 /**
- * A subscription of either rail, discriminated by `method` (or `gateway`). Its `latest_payment`
+ * A subscription of any rail, discriminated by `method` (or `gateway`). Its `latest_payment`
  * is not narrowed per rail: the subscription's own `method` says how it is paid.
  */
-export type Subscription = CryptoSubscription | CardSubscription;
+export type Subscription = CryptoSubscription | CardSubscription | PaypalSubscription;
 export type SubscriptionCancelParams = S['CancelSubscriptionDto'];
 export type Product = S['ApiProductResponse'];
 export type Price = S['ApiPriceResponse'];

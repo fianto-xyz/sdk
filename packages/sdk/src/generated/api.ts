@@ -1702,9 +1702,9 @@ export interface components {
             paid_at: string | null;
             /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto" or "stripe"/"card"); a card payment has no signature. All null while nothing pays the order. */
             payment: {
-                gateway: ("solana" | "stripe") | null;
+                gateway: ("solana" | "stripe" | "paypal") | null;
                 id: string | null;
-                method: ("crypto" | "card") | null;
+                method: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
             };
             /**
@@ -1746,16 +1746,16 @@ export interface components {
             failed_at: string | null;
             fee_amount: string;
             /**
-             * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain) or "stripe" (the merchant's Stripe).
+             * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
              * @enum {string}
              */
-            gateway: "solana" | "stripe";
+            gateway: "solana" | "stripe" | "paypal";
             id: string;
             /**
-             * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana) or "card" (stripe).
+             * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana), "card" (stripe) or "paypal" (paypal).
              * @enum {string}
              */
-            method: "crypto" | "card";
+            method: "crypto" | "card" | "paypal";
             /**
              * @description The network this deployment runs on: `mainnet` or `devnet` (the sandbox).
              * @enum {string}
@@ -1900,16 +1900,16 @@ export interface components {
             /** @description The live payment (null while there is none): `gateway` / `method` say how it was paid, "solana" / "crypto" or "stripe" / "card". `signature` is null for a card payment (no chain transaction). */
             payment: {
                 /**
-                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain) or "stripe" (the merchant's Stripe).
+                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
                  * @enum {string}
                  */
-                gateway: "solana" | "stripe";
+                gateway: "solana" | "stripe" | "paypal";
                 id: string;
                 /**
-                 * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana) or "card" (stripe).
+                 * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana), "card" (stripe) or "paypal" (paypal).
                  * @enum {string}
                  */
-                method: "crypto" | "card";
+                method: "crypto" | "card" | "paypal";
                 signature: string | null;
                 /** @enum {string} */
                 status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED";
@@ -1939,7 +1939,7 @@ export interface components {
             cancel_at_period_end: boolean;
             /** @description WHO scheduled the cancellation `cancel_at` dates: `PAYER_CANCELED` (in their own wallet) or `MERCHANT_CANCELED` — the values `end_reason` takes once it ends. Null whenever `cancel_at` is null (nothing scheduled, or ENDED), and ALSO null for a scheduled cancel that recorded no reason (the ALERTed `no_reason` state — see `cancelReasonOf`), where `cancel_at` is non-null. Additive (final review parked #10; m5). */
             cancel_reason: ("PAYER_CANCELED" | "MERCHANT_CANCELED") | null;
-            /** @description A card subscription's card (its newest saved card); null for crypto, and for a card subscription with no saved card recorded. Never a card number. */
+            /** @description A card subscription's card (its newest saved card); null for crypto and for a PayPal subscription, and for a card subscription with no saved card recorded. Never a card number. */
             card: {
                 brand: string | null;
                 last4: string | null;
@@ -1974,10 +1974,10 @@ export interface components {
             ended_at: string | null;
             fee_amount: string;
             /**
-             * @description Who charges it: "solana" (on chain) or "stripe" (the merchant's Stripe). Plan 7, additive.
+             * @description Who charges it: "solana" (on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal). Plan 7, additive.
              * @enum {string}
              */
-            gateway: "solana" | "stripe";
+            gateway: "solana" | "stripe" | "paypal";
             id: string;
             /** @enum {string} */
             interval: "MONTH" | "YEAR";
@@ -1996,10 +1996,10 @@ export interface components {
                 [key: string]: string;
             };
             /**
-             * @description How the payer pays: "crypto" or "card". A card subscription is in `currency` "USD" with `fee_amount` and `network_fee_amount` "0" (fianto takes no fee on card), `plan_id` null and `customer.wallet` null.
+             * @description How the payer pays: "crypto", "card" or "paypal". A card or PayPal subscription is in `currency` "USD" with `fee_amount` and `network_fee_amount` "0" (fianto takes no fee on card or PayPal), `plan_id` null and `customer.wallet` null.
              * @enum {string}
              */
-            method: "crypto" | "card";
+            method: "crypto" | "card" | "paypal";
             /**
              * @description The network this deployment runs on: `mainnet` or `devnet` (the sandbox).
              * @enum {string}
@@ -2010,6 +2010,19 @@ export interface components {
             /** @constant */
             object: "subscription";
             order_id: string;
+            /** @description A PayPal subscription only (absent on crypto and card): the PayPal account it is charged on, or null when none is recorded. Additive (PayPal Plan 3 Task 5). Never a PayPal id that can charge. */
+            paypal_account?: {
+                /** @description The sentence the payer accepted when saving it; null when none was recorded. */
+                consent: {
+                    /** Format: date-time */
+                    at: string;
+                    text: string;
+                    version: string;
+                } | null;
+                email: string;
+                /** Format: date-time */
+                saved_at: string;
+            } | null;
             period_hours: number;
             plan_id: string | null;
             price_id: string;
@@ -2049,7 +2062,7 @@ export interface components {
             /** @enum {string} */
             mode: "payment" | "subscription";
             order_id: string;
-            payment_methods?: ("crypto" | "card")[];
+            payment_methods?: ("crypto" | "card" | "paypal")[];
             price_id?: string;
             success_url: string;
             /** @enum {string} */
@@ -2061,7 +2074,7 @@ export interface components {
         };
         Error: {
             /** @description Known codes are listed; treat any other string as an unknown error. 503 `checkout_busy` (the /v1/checkout-sessions routes) and 503 `service_busy` (every other route) mean the database was too busy to start the request (this used to be a 500): retry after `Retry-After`. A Solana read the platform has no capacity for stays 409 `checkout_unavailable` with `Retry-After`. `insufficient_sol`: Deprecated: never returned since 2026-10 (Fianto pays network fees). */
-            code: ("already_subscribed" | "already_subscribed_on_chain" | "amount_not_allowed" | "amount_or_price_required" | "amount_out_of_range" | "api_key_wrong_network" | "body_too_deep" | "build_limit_reached" | "cancel_at_invalid" | "checkout_amount_changed" | "checkout_busy" | "checkout_link_invalid" | "checkout_link_outdated" | "checkout_session_closed" | "checkout_session_expired" | "checkout_session_not_found" | "checkout_unavailable" | "checkout_wallet_required" | "client_ip_invalid" | "cursor_invalid" | "customer_not_found" | "discount_not_allowed_for_document" | "discount_unavailable" | "event_not_found" | "expires_at_out_of_range" | "gateway_not_offered" | "idempotency_key_invalid" | "idempotency_key_required" | "idempotency_key_reused" | "idempotency_request_in_progress" | "idempotency_response_unreadable" | "insufficient_sol" | "insufficient_usdc" | "internal_error" | "invalid_api_credentials" | "invalid_json" | "invoice_not_found" | "merchant_not_approved" | "merchant_token_account_missing" | "mode_not_supported" | "not_found" | "order_already_paid" | "order_id_in_use" | "order_not_found" | "payer_is_merchant" | "payer_token_account_frozen" | "payer_token_account_missing" | "payload_too_large" | "payment_in_progress" | "payment_method_unavailable" | "payment_not_found" | "plan_limit_reached" | "price_ended" | "price_id_required" | "price_not_found" | "price_not_recurring" | "price_type_mismatch" | "product_ended" | "product_not_found" | "rate_limited" | "service_busy" | "session_not_cancelable" | "session_not_reissuable" | "solana_pay_key_invalid" | "solana_pay_unavailable" | "subscription_already_ended" | "subscription_busy" | "subscription_ended_not_closed" | "subscription_not_found" | "subscription_plan_failed" | "subscription_preparing" | "subscription_winding_down" | "subscriptions_paused" | "too_close_to_expiry" | "too_many_probes" | "transaction_expired" | "transaction_mismatch" | "transaction_would_fail" | "url_insecure" | "validation_failed" | "wallet_blocked" | "wallet_invalid" | "webhook_endpoint_not_active") | string;
+            code: ("already_subscribed" | "already_subscribed_on_chain" | "amount_not_allowed" | "amount_or_price_required" | "amount_out_of_range" | "api_key_wrong_network" | "body_too_deep" | "build_limit_reached" | "cancel_at_invalid" | "checkout_amount_changed" | "checkout_busy" | "checkout_link_invalid" | "checkout_link_outdated" | "checkout_session_closed" | "checkout_session_expired" | "checkout_session_not_found" | "checkout_unavailable" | "checkout_wallet_required" | "client_ip_invalid" | "cursor_invalid" | "customer_not_found" | "discount_not_allowed_for_document" | "discount_unavailable" | "event_not_found" | "expires_at_out_of_range" | "gateway_not_found" | "gateway_not_offered" | "idempotency_key_invalid" | "idempotency_key_required" | "idempotency_key_reused" | "idempotency_request_in_progress" | "idempotency_response_unreadable" | "insufficient_sol" | "insufficient_usdc" | "internal_error" | "invalid_api_credentials" | "invalid_json" | "invoice_not_found" | "merchant_not_approved" | "merchant_token_account_missing" | "mode_not_supported" | "not_found" | "order_already_paid" | "order_id_in_use" | "order_not_found" | "payer_is_merchant" | "payer_token_account_frozen" | "payer_token_account_missing" | "payload_too_large" | "payment_in_progress" | "payment_method_unavailable" | "payment_not_found" | "plan_limit_reached" | "price_ended" | "price_id_required" | "price_not_found" | "price_not_recurring" | "price_type_mismatch" | "product_ended" | "product_not_found" | "rate_limited" | "service_busy" | "session_not_cancelable" | "session_not_reissuable" | "solana_pay_key_invalid" | "solana_pay_unavailable" | "subscription_already_ended" | "subscription_busy" | "subscription_ended_not_closed" | "subscription_not_found" | "subscription_plan_failed" | "subscription_preparing" | "subscription_winding_down" | "subscriptions_paused" | "too_close_to_expiry" | "too_many_probes" | "transaction_expired" | "transaction_mismatch" | "transaction_would_fail" | "url_insecure" | "validation_failed" | "wallet_blocked" | "wallet_invalid" | "webhook_endpoint_not_active") | string;
             details?: string[];
             error: string;
             field?: string;
@@ -2070,7 +2083,7 @@ export interface components {
              * @description Set on `payment_method_unavailable`: the requested payment method this session cannot offer.
              * @enum {string}
              */
-            method?: "card";
+            method?: "card" | "paypal";
             request_id: string;
             statusCode: number;
         };
@@ -2258,11 +2271,11 @@ export interface components {
             } | null;
             /** @description Absent on events created before discount codes (October 2026). */
             discount_amount?: string;
-            /** @description The payment nobody asked for. A crypto transfer: its `signature`, no `gateway`. A card charge (`gateway: 'stripe'`): `signature` null; fianto refunds it in full automatically. */
+            /** @description The payment nobody asked for. A crypto transfer: its `signature`, no `gateway`. A card charge (`gateway: 'stripe'`) or a PayPal one (`gateway: 'paypal'`): `signature` null; fianto refunds it in full automatically. */
             duplicate: {
                 amount: string;
-                /** @constant */
-                gateway?: "stripe";
+                /** @enum {string} */
+                gateway?: "stripe" | "paypal";
                 signature: string | null;
             };
             /** Format: date-time */
@@ -2284,10 +2297,10 @@ export interface components {
             /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto" or "stripe"/"card"); a card payment has no signature. All null while nothing pays the order. */
             payment: {
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
-                gateway?: ("solana" | "stripe") | null;
+                gateway?: ("solana" | "stripe" | "paypal") | null;
                 id: string | null;
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
-                method?: ("crypto" | "card") | null;
+                method?: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
             };
             /**
@@ -2344,10 +2357,10 @@ export interface components {
             /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto" or "stripe"/"card"); a card payment has no signature. All null while nothing pays the order. */
             payment: {
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
-                gateway?: ("solana" | "stripe") | null;
+                gateway?: ("solana" | "stripe" | "paypal") | null;
                 id: string | null;
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
-                method?: ("crypto" | "card") | null;
+                method?: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
             };
             /**
@@ -2362,20 +2375,20 @@ export interface components {
             /** @description amount + fee_amount + network_fee_amount: what the payer pays. */
             total_amount: string;
         };
-        /** @description `payment.disputed` (Plan 4 Task 4a): the card payment and its dispute. */
+        /** @description `payment.disputed` (Stripe Plan 4 Task 4a; PayPal Plan 2): a card or PayPal payment and its dispute. */
         PaymentDisputedPayload: {
             dispute: {
-                /** @description What the cardholder disputes, 6-decimal base units of the payment's `currency` (USD). */
+                /** @description What the buyer disputes, 6-decimal base units of the payment's `currency` (USD). */
                 amount: string;
                 /**
                  * Format: date-time
-                 * @description When evidence is due; null when Stripe allows no response.
+                 * @description When the merchant's answer is due; null when Stripe or PayPal gives no deadline.
                  */
                 due_by: string | null;
-                /** @description `fian_dsp_…`. */
+                /** @description `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute. */
                 id: string;
                 /**
-                 * @description A payment's dispute as the merchant lists show it (`dispute: { status, dueBy } | null`). Read from `StripeDispute` through the reading domain's own query (rule 7). The status words are the Disputes page's (Plan 4 Task 4a, `stripe/utils/dispute-status.ts` is the stripe domain's own copy and must agree case for case): Stripe's D1 statuses mapped to `needs_response`, `under_review`, `won`, `lost`, `accepted` (lost and accepted by the merchant) and `closed` (`warning_closed`, `prevented`); an unknown status reads `under_review`.
+                 * @description A payment's dispute as the merchant lists show it (`dispute: { status, dueBy } | null`). Read from `StripeDispute` and `PaypalDispute` through the reading domain's own query (rule 7). The status words are the Disputes page's (Plan 4 Task 4a; PayPal plan ruling R-B): `needs_response`, `under_review`, `won`, `lost`, `accepted` (lost and accepted by the merchant) and `closed`. Each gateway's rows are turned into one gateway-neutral tag row (`cardDisputeTag`, `paypalDisputeTag`), each with its own copy of its domain's word map, pinned equal by that domain's spec (`stripe/utils/dispute-status.spec.ts`, `paypal/utils/disputes.spec.ts`).
                  * @enum {string}
                  */
                 status: "needs_response" | "under_review" | "won" | "lost" | "accepted" | "closed";
@@ -2407,16 +2420,16 @@ export interface components {
                 failed_at: string | null;
                 fee_amount: string;
                 /**
-                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain) or "stripe" (the merchant's Stripe).
+                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
                  * @enum {string}
                  */
-                gateway: "solana" | "stripe";
+                gateway: "solana" | "stripe" | "paypal";
                 id: string;
                 /**
-                 * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana) or "card" (stripe).
+                 * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana), "card" (stripe) or "paypal" (paypal).
                  * @enum {string}
                  */
-                method: "crypto" | "card";
+                method: "crypto" | "card" | "paypal";
                 /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card payment. */
                 network_fee_amount: string;
                 /** @constant */
@@ -2469,16 +2482,16 @@ export interface components {
                 failed_at: string | null;
                 fee_amount: string;
                 /**
-                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain) or "stripe" (the merchant's Stripe).
+                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
                  * @enum {string}
                  */
-                gateway: "solana" | "stripe";
+                gateway: "solana" | "stripe" | "paypal";
                 id: string;
                 /**
-                 * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana) or "card" (stripe).
+                 * @description How the payer paid through the gateway, as v1 names it: "crypto" (solana), "card" (stripe) or "paypal" (paypal).
                  * @enum {string}
                  */
-                method: "crypto" | "card";
+                method: "crypto" | "card" | "paypal";
                 /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card payment. */
                 network_fee_amount: string;
                 /** @constant */
@@ -2508,11 +2521,11 @@ export interface components {
                 /** @description How much `payment.refunded_amount` moved for this event, base units, always more than 0: up for `succeeded` and `dispute_lost`, down for `failed` and `reversed`. One refund can be two `succeeded` events with the same `id`, and a dispute's `reversed` need not match its `dispute_lost`: follow the figure by the signed sum of `applied_amount`, once per event id, never by pairing events by `refund.id`. */
                 applied_amount: string;
                 /**
-                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain) or "stripe" (the merchant's Stripe).
+                 * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
                  * @enum {string}
                  */
-                gateway: "solana" | "stripe";
-                /** @description A card refund's `fian_ref_…`; a recorded crypto refund's id (the console's refund id); a dispute's `fian_dsp_…` (`dispute_lost`, `reversed`); for `failed`, the refund that failed. */
+                gateway: "solana" | "stripe" | "paypal";
+                /** @description A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during an already-lost dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's. */
                 id: string;
                 /**
                  * @description What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card dispute was lost, or a dispute already lost now reads a higher amount; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.
@@ -2581,10 +2594,10 @@ export interface components {
             /** @description The live payment; every key null while there is none. `gateway` / `method`: "solana" / "crypto" or "stripe" / "card". */
             payment: {
                 /** @description Absent on events created before card payments (November 2026); on such an event a non-null `payment.id` is a "solana" / "crypto" payment. */
-                gateway?: ("solana" | "stripe") | null;
+                gateway?: ("solana" | "stripe" | "paypal") | null;
                 id: string | null;
                 /** @description Absent on events created before card payments (November 2026); on such an event a non-null `payment.id` is a "solana" / "crypto" payment. */
-                method?: ("crypto" | "card") | null;
+                method?: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
                 /**
                  * @description Absent on events created before 2026-09-28.
@@ -2612,7 +2625,7 @@ export interface components {
             cancel_at: string | null;
             cancel_at_period_end: boolean;
             cancel_reason: ("PAYER_CANCELED" | "MERCHANT_CANCELED") | null;
-            /** @description Absent on events created before card subscriptions (November 2026); such a subscription is "solana" / "crypto" with no card. */
+            /** @description Absent on events created before card subscriptions (November 2026); such a subscription is "solana" / "crypto" with no card. Null for a PayPal subscription, which has no card. */
             card?: {
                 brand: string | null;
                 last4: string | null;
@@ -2658,7 +2671,7 @@ export interface components {
              * @description Absent on events created before card subscriptions (November 2026); such a subscription is "solana" / "crypto" with no card.
              * @enum {string}
              */
-            gateway?: "solana" | "stripe";
+            gateway?: "solana" | "stripe" | "paypal";
             id: string;
             /** @enum {string} */
             interval: "MONTH" | "YEAR";
@@ -2673,7 +2686,7 @@ export interface components {
              * @description Absent on events created before card subscriptions (November 2026); such a subscription is "solana" / "crypto" with no card.
              * @enum {string}
              */
-            method?: "crypto" | "card";
+            method?: "crypto" | "card" | "paypal";
             /** @description Absent on events created before the renewal network fee (October 2026). */
             network_fee_amount?: string;
             /** @constant */

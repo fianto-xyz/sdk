@@ -73,6 +73,17 @@ it('exposes method on payment_method_unavailable', () => {
   expect(error.field).toBe('payment_methods');
 });
 
+it('exposes method paypal on payment_method_unavailable', () => {
+  const error = errorFromResponse(
+    422,
+    { code: 'payment_method_unavailable', message: 'm', field: 'payment_methods', method: 'paypal' },
+    new Headers(),
+  );
+  expect(error).toBeInstanceOf(InvalidRequestError);
+  expect(error.code).toBe('payment_method_unavailable');
+  expect(error.method).toBe('paypal');
+});
+
 it('leaves method undefined when the error body has none', () => {
   expect(errorFromResponse(400, body('validation_failed'), new Headers()).method).toBeUndefined();
   expect(errorFromResponse(500, 'not json', new Headers()).method).toBeUndefined();

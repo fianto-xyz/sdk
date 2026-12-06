@@ -27,6 +27,7 @@ export const ErrorCode = {
   DiscountUnavailable: 'discount_unavailable',
   EventNotFound: 'event_not_found',
   ExpiresAtOutOfRange: 'expires_at_out_of_range',
+  GatewayNotFound: 'gateway_not_found',
   GatewayNotOffered: 'gateway_not_offered',
   IdempotencyKeyInvalid: 'idempotency_key_invalid',
   IdempotencyKeyRequired: 'idempotency_key_required',

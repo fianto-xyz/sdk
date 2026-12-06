@@ -1,6 +1,6 @@
 import type { Network } from '../core/config.js';
 import type { components } from '../generated/api.js';
-import type { CardPayment, CryptoPayment, PaymentCard } from '../types.js';
+import type { CardPayment, CryptoPayment, PaymentCard, PaypalPayment } from '../types.js';
 
 type S = components['schemas'];
 type PaymentStatus = S['ApiPaymentResponse']['status'];
@@ -10,20 +10,22 @@ type PaymentStatus = S['ApiPaymentResponse']['status'];
  * before card payments (November 2026); such a payment is crypto, so the crypto branch leaves
  * them optional.
  *
- * Branch with `if (payment.method === 'card') … else …` (crypto). Never test `=== 'crypto'` for
- * the crypto branch: an older event (a late retry, a replay, `events.list`) has no `method` key
- * and would match neither.
+ * Branch with `if (payment.method === 'card') … else if (payment.method === 'paypal') … else …`
+ * (crypto). Never test `=== 'crypto'` for the crypto branch: an older event (a late retry, a
+ * replay, `events.list`) has no `method` key and would match neither. And never stop at
+ * `if card … else`: that sends a PayPal payment into the crypto branch, where `signature` is null.
  */
 type EventPaidPayment =
   | { id: string; signature: string; gateway?: 'solana'; method?: 'crypto' }
-  | { id: string; signature: null; gateway: 'stripe'; method: 'card' };
+  | { id: string; signature: null; gateway: 'stripe'; method: 'card' }
+  | { id: string; signature: null; gateway: 'paypal'; method: 'paypal' };
 
 /** No payment yet: every key null (`gateway`/`method` absent on an event stored before card payments). */
 type EventUnpaidPayment = { id: null; signature: null; gateway?: null; method?: null };
 
 /**
  * An order event's `payment`. Check `method` before reading `signature`: it is the Solana
- * signature on crypto and null on `card`. Every key is null while nothing pays the order.
+ * signature on crypto and null on `card` and `paypal`. Every key is null while nothing pays the order.
  */
 type OrderEventPayment = EventPaidPayment | EventUnpaidPayment;
 
@@ -34,7 +36,10 @@ type OrderEventPayment = EventPaidPayment | EventUnpaidPayment;
  */
 type SessionEventPayment = (EventPaidPayment & { status?: PaymentStatus }) | (EventUnpaidPayment & { status?: null });
 
-/** `checkout.session.*`. `currency` is "USD" when the session is card-only or a card paid it. */
+/**
+ * `checkout.session.*`. `currency` is "USD" when the session leaves crypto out of
+ * `payment_methods`, or when a card or PayPal paid it.
+ */
 type SessionEvent = Omit<S['SessionEventPayload'], 'payment'> & { payment: SessionEventPayment };
 
 /** `order.paid` / `order.expired`. */
@@ -42,12 +47,15 @@ type OrderEvent = Omit<S['OrderEventPayload'], 'payment'> & { payment: OrderEven
 
 /**
  * `order.duplicate_payment`. `duplicate` is the payment nobody asked for: a crypto transfer has
- * its `signature` and no `gateway`; a card charge has `gateway: 'stripe'` and `signature` null,
- * and fianto refunds it in full automatically.
+ * its `signature` and no `gateway`; a card charge (`gateway: 'stripe'`) or a PayPal one
+ * (`gateway: 'paypal'`) has `signature` null, and fianto refunds it in full automatically.
  */
 type OrderDuplicatePaymentEvent = Omit<S['OrderDuplicatePaymentPayload'], 'payment' | 'duplicate'> & {
   payment: OrderEventPayment;
-  duplicate: { signature: string; amount: string; gateway?: never } | { signature: null; amount: string; gateway: 'stripe' };
+  duplicate:
+    | { signature: string; amount: string; gateway?: never }
+    | { signature: null; amount: string; gateway: 'stripe' }
+    | { signature: null; amount: string; gateway: 'paypal' };
 };
 
 type SubscriptionEventCommon = Omit<S['SubscriptionEventPayload'], 'gateway' | 'method' | 'card' | 'currency' | 'customer'>;
@@ -56,9 +64,11 @@ type SubscriptionEventCustomer = S['SubscriptionEventPayload']['customer'];
 /**
  * A `subscription.*` event, discriminated by `method`. `gateway`, `method` and `card` are absent
  * on an event stored before card subscriptions (November 2026); such a subscription is crypto.
- * A card subscription reads `currency` "USD", fees "0", `plan_id` null and `customer.wallet` null.
- * Branch with `if (data.method === 'card') … else …`, never `=== 'crypto'`, for the same reason
- * as an order's payment: an older event has no `method` key.
+ * A card or PayPal subscription reads `currency` "USD", fees "0", `plan_id` null and
+ * `customer.wallet` null; a PayPal one's `card` is null.
+ * Branch with `if (data.method === 'card') … else if (data.method === 'paypal') … else …` (crypto),
+ * never `=== 'crypto'`, for the same reason as an order's payment: an older event has no `method`
+ * key. An `if card … else` sends a PayPal subscription into the crypto branch.
  */
 type SubscriptionEvent =
   | (SubscriptionEventCommon & {
@@ -74,10 +84,17 @@ type SubscriptionEvent =
       card: PaymentCard | null;
       currency: 'USD';
       customer: SubscriptionEventCustomer & { wallet: null };
+    })
+  | (SubscriptionEventCommon & {
+      gateway: 'paypal';
+      method: 'paypal';
+      card: null;
+      currency: 'USD';
+      customer: SubscriptionEventCustomer & { wallet: null };
     });
 
 /** A payment inside an event: the v1 `Payment`, without `network` (the event envelope carries it). */
-type EventPayment = Omit<CryptoPayment, 'network'> | Omit<CardPayment, 'network'>;
+type EventPayment = Omit<CryptoPayment, 'network'> | Omit<CardPayment, 'network'> | Omit<PaypalPayment, 'network'>;
 
 /**
  * `payment.refunded`: the payment right after its refunded figure moved, and what moved it.
@@ -99,8 +116,14 @@ type EventPayment = Omit<CryptoPayment, 'network'> | Omit<CardPayment, 'network'
  */
 export type PaymentRefundedEvent = { payment: EventPayment; refund: S['PaymentRefundedPayload']['refund'] };
 
-/** `payment.disputed`: a card payment and its dispute, on a new dispute and on each change of its status. */
-export type PaymentDisputedEvent = { payment: Omit<CardPayment, 'network'>; dispute: S['PaymentDisputedPayload']['dispute'] };
+/**
+ * `payment.disputed`: a card or PayPal payment and its dispute, on a new dispute and on each change
+ * of its status. `dispute.id` is `fian_dsp_…` for a card dispute and `fian_ppd_…` for a PayPal one.
+ */
+export type PaymentDisputedEvent = {
+  payment: Omit<CardPayment, 'network'> | Omit<PaypalPayment, 'network'>;
+  dispute: S['PaymentDisputedPayload']['dispute'];
+};
 
 /**
  * `transfer.refund_due`: money from a Pay by transfer payment reached the merchant's wallet that the payer is owed

@@ -81,3 +81,10 @@ if (isFiantoError(unknownError, 'payment_method_unavailable')) {
   expectTypeOf(unknownError).toEqualTypeOf<APIError & { code: 'payment_method_unavailable' }>();
   expectTypeOf(unknownError.method).toEqualTypeOf<string | undefined>();
 }
+// The wire names `card` or `paypal` there; `method` stays a plain string so a newer value never breaks a build.
+expectTypeOf<NonNullable<import('../generated/api.js').components['schemas']['Error']['method']>>().toEqualTypeOf<'card' | 'paypal'>();
+
+// gateway_not_found (PayPal) is a known code: it narrows to APIError like any other.
+if (isFiantoError(unknownError, 'gateway_not_found')) {
+  expectTypeOf(unknownError).toEqualTypeOf<APIError & { code: 'gateway_not_found' }>();
+}
