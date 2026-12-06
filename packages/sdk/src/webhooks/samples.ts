@@ -81,7 +81,7 @@ function order(status: Order['status'], { method }: Context): Order {
 function duplicate(context: Context): WebhookEventMap['order.duplicate_payment'] {
   return {
     ...order('PAID', context),
-    // A card or PayPal duplicate is refunded in full automatically.
+    // Fianto refunds a card duplicate in full automatically; for a PayPal one it automatically asks PayPal to refund it in full.
     duplicate: context.method === 'card'
       ? { signature: null, amount: FIGURES.card.amount, gateway: 'stripe' }
       : context.method === 'paypal'

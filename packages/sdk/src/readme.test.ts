@@ -246,6 +246,14 @@ describe('@fianto/sdk README: PayPal payments', () => {
     expect(paypal().replace(/\s+/g, ' ')).toContain('Fianto asks PayPal to refund it in full');
   });
 
+  it('says the same of a PayPal duplicate in the public types and the synced spec', () => {
+    const events = read('packages/sdk/src/webhooks/events.ts').replace(/\s*\*\s+/g, ' ');
+    expect(events).toContain("A PayPal one (`gateway: 'paypal'`) has `signature` null, and fianto automatically asks PayPal to refund it in full.");
+    const generated = read('packages/sdk/src/generated/api.ts');
+    expect(generated).toContain("A PayPal one (`gateway: 'paypal'`): `signature` null; fianto automatically asks PayPal to refund it in full.");
+    for (const text of [events, generated]) expect(text).not.toMatch(/a PayPal one \(`gateway: 'paypal'`\)[^.]*refunds it in full/);
+  });
+
   it('never claims what the PayPal facts forbid', () => {
     const text = paypal().replace(/\s+/g, ' ');
     for (const claim of [/pay later/i, /venmo/i, /\bfinal\b/i, /withdraw/i, /My subscriptions/]) expect(text).not.toMatch(claim);

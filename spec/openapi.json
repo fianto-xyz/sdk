@@ -2743,7 +2743,7 @@
             "type": "string"
           },
           "duplicate": {
-            "description": "The payment nobody asked for. A crypto transfer: its `signature`, no `gateway`. A card charge (`gateway: 'stripe'`) or a PayPal one (`gateway: 'paypal'`): `signature` null; fianto refunds it in full automatically.",
+            "description": "The payment nobody asked for. A crypto transfer: its `signature`, no `gateway`. A card charge (`gateway: 'stripe'`): `signature` null; fianto refunds it in full automatically. A PayPal one (`gateway: 'paypal'`): `signature` null; fianto automatically asks PayPal to refund it in full.",
             "properties": {
               "amount": {
                 "type": "string"
@@ -3642,11 +3642,11 @@
                 "type": "string"
               },
               "id": {
-                "description": "A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during an already-lost dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's.",
+                "description": "A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during a lost or accepted dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's.",
                 "type": "string"
               },
               "status": {
-                "description": "What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card or PayPal dispute was lost, or a dispute already lost now reads a higher amount, or a PayPal dashboard refund was made during an already-lost dispute; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A card refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.",
+                "description": "What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card or PayPal dispute was lost, or a dispute already lost now reads a higher amount, or a PayPal dashboard refund was made during a lost or accepted dispute; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A card refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.",
                 "enum": [
                   "succeeded",
                   "dispute_lost",

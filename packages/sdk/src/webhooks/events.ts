@@ -47,8 +47,9 @@ type OrderEvent = Omit<S['OrderEventPayload'], 'payment'> & { payment: OrderEven
 
 /**
  * `order.duplicate_payment`. `duplicate` is the payment nobody asked for: a crypto transfer has
- * its `signature` and no `gateway`; a card charge (`gateway: 'stripe'`) or a PayPal one
- * (`gateway: 'paypal'`) has `signature` null, and fianto refunds it in full automatically.
+ * its `signature` and no `gateway`. A card charge (`gateway: 'stripe'`) has `signature` null,
+ * and fianto refunds it in full automatically. A PayPal one (`gateway: 'paypal'`) has
+ * `signature` null, and fianto automatically asks PayPal to refund it in full.
  */
 type OrderDuplicatePaymentEvent = Omit<S['OrderDuplicatePaymentPayload'], 'payment' | 'duplicate'> & {
   payment: OrderEventPayment;
