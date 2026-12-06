@@ -23,18 +23,28 @@ const NO_DISCOUNT = { discount: null, discount_amount: '0' } as const;
 
 /**
  * The figures of each rail. Crypto: price + Fianto fee + network fee = what the payer pays.
- * Card: fianto takes no fee, so the fees read "0" and the total is the price (US dollars, in the
- * same 6-decimal base units).
+ * Card and PayPal: the fees read "0" and the total is the price (US dollars, in the same 6-decimal
+ * base units).
  */
 const FIGURES = {
   crypto: { amount: '10000000', fee_amount: '100000', network_fee_amount: '10000', total_amount: '10110000', currency: 'USDC' },
   card: { amount: '25000000', fee_amount: '0', network_fee_amount: '0', total_amount: '25000000', currency: 'USD' },
+  paypal: { amount: '25000000', fee_amount: '0', network_fee_amount: '0', total_amount: '25000000', currency: 'USD' },
 } as const;
 
 /** What every builder gets: the rail to sample and the network the envelope names. */
 interface Context {
-  method: SampleRail;
+  method: PaymentMethod;
   network: Network;
+}
+
+/** A paid order's or session's payment on each rail: no signature off chain. */
+function paidPayment(method: PaymentMethod) {
+  switch (method) {
+    case 'card': return { id: PAYMENT_ID, signature: null, gateway: 'stripe', method: 'card' } as const;
+    case 'paypal': return { id: PAYMENT_ID, signature: null, gateway: 'paypal', method: 'paypal' } as const;
+    case 'crypto': return { id: PAYMENT_ID, signature: SIGNATURE, gateway: 'solana', method: 'crypto' } as const;
+  }
 }
 
 type Session = WebhookEventMap['checkout.session.completed'];
@@ -44,12 +54,8 @@ function session(status: Session['status'], { method }: Context): Session {
   return {
     id: 'fian_cs_sample', object: 'checkout_session', mode: 'payment', status, order_id: 'sample_order_1001',
     ...figures, list_amount: figures.amount, ...NO_DISCOUNT,
-    interval: null, subscription: null, customer: method === 'card' ? cardCustomer : customer,
-    payment: !paid
-      ? { id: null, status: null, signature: null, gateway: null, method: null }
-      : method === 'card'
-        ? { id: PAYMENT_ID, status: 'SUCCEEDED', signature: null, gateway: 'stripe', method: 'card' }
-        : { id: PAYMENT_ID, status: 'SUCCEEDED', signature: SIGNATURE, gateway: 'solana', method: 'crypto' },
+    interval: null, subscription: null, customer: method === 'crypto' ? customer : cardCustomer,
+    payment: paid ? { ...paidPayment(method), status: 'SUCCEEDED' } : { id: null, status: null, signature: null, gateway: null, method: null },
     metadata: { cart: 'c_1' }, expires_at: LATER, created_at: AT,
     completed_at: paid ? AT : null,
     expired_at: status === 'EXPIRED' ? LATER : null,
@@ -64,12 +70,8 @@ function order(status: Order['status'], { method }: Context): Order {
   return {
     id: 'fian_ord_sample', object: 'order', order_id: 'sample_order_1001', checkout_session_id: 'fian_cs_sample', status,
     ...figures, list_amount: figures.amount, ...NO_DISCOUNT, refund_status: 'none', refunded_amount: '0',
-    customer: method === 'card' ? cardCustomer : customer,
-    payment: !paid
-      ? { id: null, signature: null, gateway: null, method: null }
-      : method === 'card'
-        ? { id: PAYMENT_ID, signature: null, gateway: 'stripe', method: 'card' }
-        : { id: PAYMENT_ID, signature: SIGNATURE, gateway: 'solana', method: 'crypto' },
+    customer: method === 'crypto' ? customer : cardCustomer,
+    payment: paid ? paidPayment(method) : { id: null, signature: null, gateway: null, method: null },
     metadata: { cart: 'c_1' }, created_at: AT,
     paid_at: paid ? AT : null,
     expired_at: status === 'EXPIRED' ? LATER : null,
@@ -79,9 +81,12 @@ function order(status: Order['status'], { method }: Context): Order {
 function duplicate(context: Context): WebhookEventMap['order.duplicate_payment'] {
   return {
     ...order('PAID', context),
+    // A card or PayPal duplicate is refunded in full automatically.
     duplicate: context.method === 'card'
       ? { signature: null, amount: FIGURES.card.amount, gateway: 'stripe' }
-      : { signature: SIGNATURE.replace('5', '4'), amount: '10100000' },
+      : context.method === 'paypal'
+        ? { signature: null, amount: FIGURES.paypal.amount, gateway: 'paypal' }
+        : { signature: SIGNATURE.replace('5', '4'), amount: '10100000' },
   };
 }
 
@@ -109,6 +114,15 @@ function subscription({ paid = true, ...patch }: SubPatch, { method }: Context):
       ...patch,
     };
   }
+  if (method === 'paypal') {
+    const figures = FIGURES.paypal;
+    return {
+      ...common, ...figures, list_amount: figures.amount, ...NO_DISCOUNT,
+      gateway: 'paypal', method: 'paypal', card: null, plan_id: null, customer: cardCustomer,
+      payment: paid ? { id: PAYMENT_ID, status: 'SUCCEEDED', signature: null } : unpaid,
+      ...patch,
+    };
+  }
   const figures = FIGURES.crypto;
   return {
     ...common, ...figures, list_amount: figures.amount, ...NO_DISCOUNT,
@@ -128,7 +142,8 @@ function paid(index: number, start: string, end: string, { method }: Context): N
 }
 
 function failure({ method }: Context): NonNullable<Sub['failure']> {
-  return { reason: method === 'card' ? 'CARD_DECLINED' : 'INSUFFICIENT_FUNDS', attempt_no: 1, next_attempt_at: LATER };
+  // A PayPal renewal reuses the card failure reasons.
+  return { reason: method === 'crypto' ? 'INSUFFICIENT_FUNDS' : 'CARD_DECLINED', attempt_no: 1, next_attempt_at: LATER };
 }
 
 type Payment = WebhookEventMap['payment.refunded']['payment'];
@@ -150,6 +165,12 @@ function payment({ method }: Context, refunded: string): Payment {
       signature: null, slot: null, block_time: null,
     };
   }
+  if (method === 'paypal') {
+    return {
+      ...common, gateway: 'paypal', method: 'paypal', currency: 'USD', card: null, customer: { ...payer, wallet: null },
+      signature: null, slot: null, block_time: null,
+    };
+  }
   return {
     ...common, gateway: 'solana', method: 'crypto', currency: 'USDC', card: null, customer: payer,
     signature: SIGNATURE, slot: '312000000', block_time: AT,
@@ -164,6 +185,13 @@ function refunded(context: Context): WebhookEventMap['payment.refunded'] {
       refund: { id: 'fian_ref_sample', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'stripe' },
     };
   }
+  if (context.method === 'paypal') {
+    return {
+      payment: payment(context, '10000000'),
+      // A PayPal refund's id is a UUID.
+      refund: { id: '00000000-0000-4000-8000-000000000002', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'paypal' },
+    };
+  }
   return {
     payment: payment(context, '4000000'),
     // A recorded crypto refund's id is the console's refund id (a UUID).
@@ -172,9 +200,12 @@ function refunded(context: Context): WebhookEventMap['payment.refunded'] {
 }
 
 function disputed(context: Context): WebhookEventMap['payment.disputed'] {
-  const card = payment(context, '0');
-  if (card.method !== 'card') throw new FiantoError('A dispute sample is card only.');
-  return { payment: card, dispute: { id: 'fian_dsp_sample', status: 'needs_response', amount: FIGURES.card.amount, due_by: NEXT } };
+  const disputedPayment = payment(context, '0');
+  if (disputedPayment.method === 'paypal') {
+    return { payment: disputedPayment, dispute: { id: 'fian_ppd_sample', status: 'needs_response', amount: FIGURES.paypal.amount, due_by: NEXT } };
+  }
+  if (disputedPayment.method !== 'card') throw new FiantoError('A dispute sample is card or PayPal only.');
+  return { payment: disputedPayment, dispute: { id: 'fian_dsp_sample', status: 'needs_response', amount: FIGURES.card.amount, due_by: NEXT } };
 }
 
 type Invoice = WebhookEventMap['invoice.issued'];
@@ -201,22 +232,23 @@ function creditNote(context: Context): Invoice {
 
 /** Which rails each type has a sample for; the first is the default. */
 const METHODS = {
-  'checkout.session.completed': ['crypto', 'card'],
-  'checkout.session.expired': ['crypto', 'card'],
-  'checkout.session.canceled': ['crypto', 'card'],
-  'order.paid': ['crypto', 'card'],
-  // An expired order was never paid, so it carries no card terms (its row keeps the crypto quote).
+  'checkout.session.completed': ['crypto', 'card', 'paypal'],
+  'checkout.session.expired': ['crypto', 'card', 'paypal'],
+  'checkout.session.canceled': ['crypto', 'card', 'paypal'],
+  'order.paid': ['crypto', 'card', 'paypal'],
+  // An expired order was never paid, so it carries no card or PayPal terms (its row keeps the
+  // crypto quote).
   'order.expired': ['crypto'],
-  'order.duplicate_payment': ['crypto', 'card'],
-  'payment.refunded': ['crypto', 'card'],
-  'payment.disputed': ['card'],
-  'subscription.created': ['crypto', 'card'],
-  'subscription.renewed': ['crypto', 'card'],
-  'subscription.past_due': ['crypto', 'card'],
-  'subscription.payment_failed': ['crypto', 'card'],
-  'subscription.ended': ['crypto', 'card'],
-  'subscription.cancel_scheduled': ['crypto', 'card'],
-  'subscription.cancel_withdrawn': ['crypto', 'card'],
+  'order.duplicate_payment': ['crypto', 'card', 'paypal'],
+  'payment.refunded': ['crypto', 'card', 'paypal'],
+  'payment.disputed': ['card', 'paypal'],
+  'subscription.created': ['crypto', 'card', 'paypal'],
+  'subscription.renewed': ['crypto', 'card', 'paypal'],
+  'subscription.past_due': ['crypto', 'card', 'paypal'],
+  'subscription.payment_failed': ['crypto', 'card', 'paypal'],
+  'subscription.ended': ['crypto', 'card', 'paypal'],
+  'subscription.cancel_scheduled': ['crypto', 'card', 'paypal'],
+  'subscription.cancel_withdrawn': ['crypto', 'card', 'paypal'],
   'invoice.issued': [],
   'invoice.paid': [],
   'invoice.voided': [],
@@ -228,9 +260,6 @@ const METHODS = {
 
 /** The `method` values `sampleEvent(type, { method })` accepts for `T` (never for a type with no payment). */
 export type SampleMethod<T extends WebhookEventType> = (typeof METHODS)[T][number];
-
-/** Every rail some type has a sample for (a `PaymentMethod` with no sample yet is left out). */
-type SampleRail = SampleMethod<WebhookEventType>;
 
 const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] } = {
   'checkout.session.completed': (c) => session('COMPLETED', c),
@@ -272,10 +301,13 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
  * Deterministic: no random ids, no clock.
  *
  * `method: 'card'` builds the card form of a payment, order, session or subscription event (US
- * dollars, no Fianto fee (fees "0"), no signature, no wallet, a Visa ending 4242); the default is crypto, except
- * for `payment.disputed`, which only a card payment can be. A type with no such form
- * (`order.expired` by card, `payment.disputed` by crypto, invoice events, `transfer.refund_due`, `test.event`) refuses
- * it: a type error in TypeScript, and a `FiantoError` at runtime.
+ * dollars, no Fianto fee (fees "0"), no signature, no wallet, a Visa ending 4242). `method: 'paypal'`
+ * builds the PayPal form: the same US dollars and fees "0", no signature, no wallet and `card` null;
+ * its refund id is a UUID and its dispute id starts `fian_ppd_`. The default is crypto, except for
+ * `payment.disputed`, which only a card or PayPal payment can be (its default is card). A type with
+ * no such form (`order.expired` by card or PayPal, `payment.disputed` by crypto, invoice events,
+ * `transfer.refund_due`, `test.event`) refuses it: a type error in TypeScript, and a `FiantoError` at
+ * runtime.
  */
 export function sampleEvent<T extends WebhookEventType>(
   type: T,
@@ -287,7 +319,7 @@ export function sampleEvent<T extends WebhookEventType>(
     method?: SampleMethod<T>;
   } = {},
 ): WebhookEventOf<T> {
-  const methods: readonly SampleRail[] = METHODS[type];
+  const methods: readonly PaymentMethod[] = METHODS[type];
   const method = overrides.method ?? methods[0] ?? 'crypto';
   if (overrides.method !== undefined && !methods.includes(overrides.method)) {
     throw new FiantoError(

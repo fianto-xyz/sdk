@@ -199,7 +199,7 @@ expectTypeOf(payment.currency).toEqualTypeOf<'USDC' | 'USD'>();
 if (payment.method === 'crypto') expectTypeOf(payment.currency).toEqualTypeOf<'USDC'>();
 if (payment.method === 'card') expectTypeOf(payment.currency).toEqualTypeOf<'USD'>();
 if (payment.method === 'paypal') expectTypeOf(payment.currency).toEqualTypeOf<'USD'>();
-// The rest of the payment is the spec's own, unchanged on both branches.
+// The rest of the payment is the spec's own, unchanged on every branch.
 expectTypeOf<CardPayment['refunded_amount']>().toEqualTypeOf<string>();
 expectTypeOf<CryptoPayment['refund_status']>().toEqualTypeOf<'none' | 'partial' | 'full'>();
 // The session and the order keep the spec's union: a session's currency follows how it is

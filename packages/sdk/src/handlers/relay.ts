@@ -30,8 +30,9 @@ const RELAYED: Readonly<Record<string, string>> = {
   subscriptions_paused: 'New subscriptions are paused right now. Try again later.',
   // The merchant's own setup or checkout params were refused.
   merchant_token_account_missing: "This shop's wallet cannot receive USDC yet.",
-  // `payment_methods: ['card']` and no card gateway can offer this checkout (the error passed
-  // to onError carries `method`). `['crypto', 'card']` is never refused for card.
+  // `payment_methods` left crypto out and no gateway can offer what it asked for (the error passed
+  // to onError carries `method`). A list with `crypto` is never refused. The PayPal sentence is
+  // chosen in `messageFor` when `method` is 'paypal'.
   payment_method_unavailable: 'Card payment is not available for this checkout.',
   validation_failed: 'fianto refused the checkout parameters. The error passed to onError names the field.',
   url_insecure: 'success_url and cancel_url must be https URLs.',
@@ -53,8 +54,16 @@ const BUSY: ReadonlySet<string> = new Set(['checkout_busy', 'service_busy', 'sub
 
 const FAILED = { error: { code: 'internal_error', message: 'Checkout could not be started.' } };
 
+const PAYPAL_UNAVAILABLE = 'PayPal payment is not available for this checkout.';
+
 function relayed(code: string): string | undefined {
   return Object.hasOwn(RELAYED, code) ? RELAYED[code] : undefined;
+}
+
+/** The relayed sentence for an API error: `payment_method_unavailable` names the method it refused. */
+function messageFor(code: string, method: string | undefined): string | undefined {
+  if (code === 'payment_method_unavailable' && method === 'paypal') return PAYPAL_UNAVAILABLE;
+  return relayed(code);
 }
 
 function relayable(status: number, code: string): boolean {
@@ -72,7 +81,7 @@ export function checkoutErrorResponse(error: unknown): Response {
     return json(422, { error: { code: 'price_ended', message: relayed('price_ended') } });
   }
   if (isAPIError(error) && relayable(error.status, error.code)) {
-    const message = relayed(error.code);
+    const message = messageFor(error.code, error.method);
     if (message !== undefined) {
       const retryAfter = error.headers.get('retry-after');
       return json(error.status, { error: { code: error.code, message } }, retryAfter ? { 'retry-after': retryAfter } : {});

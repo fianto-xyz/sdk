@@ -4,7 +4,7 @@
 // F1: `switch (event.type)` over what `verifyWebhook` returns must narrow `event.data` with no
 // cast. F2: `event.id` must type-check once the URL probe (which has no id) is ruled out.
 import { expectTypeOf } from 'vitest';
-import type { PaymentCard } from '../types.js';
+import type { CryptoPayment, PaymentCard } from '../types.js';
 import {
   isKnownEventType, refundDelta, sampleEvent, verifyWebhook,
   type FiantoWebhookEvent, type PaymentDisputedEvent, type PaymentRefundedEvent, type TransferRefundDueEvent, type UnknownWebhookEvent, type WebhookEvent,
@@ -161,6 +161,7 @@ const paypalDuplicateWithSignature: WebhookEventMap['order.duplicate_payment']['
 void paypalDuplicateWithSignature;
 
 declare const refunded: WebhookEventOf<'payment.refunded'>;
+declare const cryptoEventPayment: Omit<CryptoPayment, 'network'>;
 declare const disputed: WebhookEventOf<'payment.disputed'>;
 export function typesTheRefundAndDisputeEvents(): void {
   expectTypeOf(refunded.data).toEqualTypeOf<PaymentRefundedEvent>();
@@ -187,6 +188,9 @@ export function typesTheRefundAndDisputeEvents(): void {
   } else {
     expectTypeOf(disputed.data.payment.card).toEqualTypeOf<PaymentCard | null>();
   }
+  // @ts-expect-error a crypto payment is never disputed.
+  const cryptoDisputed: PaymentDisputedEvent['payment'] = cryptoEventPayment;
+  void cryptoDisputed;
   expectTypeOf(disputed.data.dispute.status).toEqualTypeOf<'needs_response' | 'under_review' | 'won' | 'lost' | 'accepted' | 'closed'>();
 }
 
@@ -208,13 +212,18 @@ void refundDue.data.payment;
 
 // sampleEvent's `method` is offered only where the event has that form.
 sampleEvent('order.paid', { method: 'card' });
-sampleEvent('payment.disputed', { method: 'card' });
-// @ts-expect-error a dispute is card only.
-sampleEvent('payment.disputed', { method: 'crypto' });
-// @ts-expect-error test.event has no payment method.
-sampleEvent('test.event', { method: 'card' });
-// @ts-expect-error not a payment method.
 sampleEvent('order.paid', { method: 'paypal' });
+sampleEvent('payment.disputed', { method: 'card' });
+sampleEvent('payment.disputed', { method: 'paypal' });
+sampleEvent('subscription.renewed', { method: 'paypal' });
+// @ts-expect-error a dispute is on a card or PayPal payment, never a crypto one.
+sampleEvent('payment.disputed', { method: 'crypto' });
+// @ts-expect-error an expired order was never paid, so it has no PayPal form.
+sampleEvent('order.expired', { method: 'paypal' });
+// @ts-expect-error test.event has no payment method.
+sampleEvent('test.event', { method: 'paypal' });
+// @ts-expect-error not a payment method.
+sampleEvent('order.paid', { method: 'venmo' });
 declare const anyType: WebhookEventType;
 sampleEvent(anyType, { method: 'card' });
 

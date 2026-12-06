@@ -187,6 +187,8 @@ it.each([
   ['card-only', 'USD', 'USDC', ['card'] as const],
   ['default', 'USDC', 'USD', undefined],
   ['crypto and card', 'USDC', 'USDC', ['crypto', 'card'] as const],
+  ['PayPal-only', 'USD', 'USDC', ['paypal'] as const],
+  ['card and PayPal', 'USD', 'USDC', ['card', 'paypal'] as const],
 ])('reissues a %s price_id session whose currency reads %s against a %s price', async (_, sessionCurrency, priceCurrency, methods) => {
   const { fianto, calls } = fakeFianto([
     { status: 201, body: open({ mode: 'subscription', amount: '20000000', interval: 'MONTH', currency: sessionCurrency }) },
@@ -207,6 +209,10 @@ it.each([
   ['price_id', 'a card-only session, retried with the default methods', 'USD', undefined],
   ['price_id', 'a card-only session, retried crypto-and-card', 'USD', ['crypto', 'card'] as const],
   ['price_id', 'a crypto-and-card session, retried card-only', 'USDC', ['card'] as const],
+  ['amount', 'a crypto-less session, retried crypto-and-PayPal', 'USD', ['crypto', 'paypal'] as const],
+  ['price_id', 'a crypto-less session, retried crypto-and-PayPal', 'USD', ['crypto', 'paypal'] as const],
+  ['amount', 'a crypto-and-card session, retried PayPal-only', 'USDC', ['paypal'] as const],
+  ['price_id', 'a crypto-and-card session, retried card-and-PayPal', 'USDC', ['card', 'paypal'] as const],
 ])('answers 409 payment_methods on the %s path for %s, never reissuing', async (path, _, sessionCurrency, methods) => {
   const base = path === 'amount' ? params : priced;
   const session = path === 'amount'
@@ -228,6 +234,10 @@ it.each([
   ['default', 'USDC', undefined],
   ['crypto-only', 'USDC', ['crypto'] as const],
   ['crypto and card', 'USDC', ['crypto', 'card'] as const],
+  ['PayPal-only', 'USD', ['paypal'] as const],
+  ['card and PayPal', 'USD', ['card', 'paypal'] as const],
+  ['crypto and PayPal', 'USDC', ['crypto', 'paypal'] as const],
+  ['all three', 'USDC', ['crypto', 'card', 'paypal'] as const],
 ])('reissues a %s amount session retried with the same methods', async (_, sessionCurrency, methods) => {
   const { fianto, calls } = fakeFianto([
     { status: 201, body: open({ currency: sessionCurrency }) },
@@ -300,6 +310,35 @@ it('retries the same order_id with crypto after a refused card-only create: a fr
   expect(await response.json()).toEqual({ id: 'fian_cs_2', url: 'https://pay.test/c/t9' });
   expect(calls.map((c) => c.path)).toEqual(['/v1/checkout-sessions', '/v1/checkout-sessions']);
   expect(calls.map((c) => (c.body as { order_id: string }).order_id)).toEqual(['o-1', 'o-1']);
+});
+
+// Card and PayPal both read "USD" on an open crypto-less session, so the handler cannot tell a
+// card-only session from a PayPal-only one: a retry that swaps them is reissued, not refused.
+it('cannot tell a card-only open session from a PayPal-only one: it reissues', async () => {
+  const { fianto, calls } = fakeFianto([
+    { status: 201, body: open({ currency: 'USD' }) },
+    { status: 200, body: { id: 'fian_cs_1', url: 'https://pay.test/c/t2' } },
+  ]);
+  const response = await createCheckoutHandler({ fianto, createSession: async () => ({ ...params, payment_methods: ['paypal' as const] }) })(sameOrigin());
+  expect(response.status).toBe(200);
+  expect(calls.map((c) => c.path)).toEqual(['/v1/checkout-sessions', '/v1/checkout-sessions/fian_cs_1/link']);
+});
+
+it.each([
+  ['card', 'Card payment is not available for this checkout.'],
+  ['paypal', 'PayPal payment is not available for this checkout.'],
+  [undefined, 'Card payment is not available for this checkout.'],
+  ['venmo', 'Card payment is not available for this checkout.'],
+])('relays payment_method_unavailable for method %s with the SDK sentence for it', async (method, message) => {
+  const upstream = { code: 'payment_method_unavailable', message: 'upstream text', field: 'payment_methods', ...(method ? { method } : {}) };
+  const { fianto } = fakeFianto([{ status: 422, body: upstream }]);
+  const onError = vi.fn();
+  const response = await createCheckoutHandler({
+    fianto, createSession: async () => ({ ...params, payment_methods: ['paypal' as const] }), onError,
+  })(sameOrigin());
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({ error: { code: 'payment_method_unavailable', message } });
+  expect(onError.mock.calls[0]![0]).toMatchObject({ code: 'payment_method_unavailable', method });
 });
 
 it("relays payment_method_unavailable with the SDK's own sentence", async () => {

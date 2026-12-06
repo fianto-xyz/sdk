@@ -60,18 +60,19 @@ export class OpenSessionPriceEndedError extends FiantoError {
 }
 
 /**
- * A card-only OPEN session reads currency "USD" while its price stays "USDC": both are 6-decimal
- * base units of the same dollar, so the price's currency still matches. (A session a card paid
- * reads "USD" too, but it is COMPLETED and never compared here.) Whether the session is card-only
- * is compared on its own, in `mismatchedFields`.
+ * A crypto-less OPEN session (card, PayPal or both) reads currency "USD" while its price stays
+ * "USDC": both are 6-decimal base units of the same dollar, so the price's currency still matches.
+ * (A session a card or PayPal paid reads "USD" too, but it is COMPLETED and never compared here.)
+ * Whether the session is crypto-less is compared on its own, in `mismatchedFields`.
  */
 function sameCurrency(a: string, b: string): boolean {
   const dollar = (currency: string) => (currency === 'USD' ? 'USDC' : currency);
   return dollar(a) === dollar(b);
 }
 
-function cardOnly(methods: CheckoutSessionCreateParams['payment_methods']): boolean {
-  return methods?.length === 1 && methods[0] === 'card';
+/** A list that leaves crypto out (an absent list offers every method, crypto included). */
+function cryptoLess(methods: CheckoutSessionCreateParams['payment_methods']): boolean {
+  return methods !== undefined && !methods.includes('crypto');
 }
 
 function sameAmount(decimal: string, baseUnits: string): boolean {
@@ -93,8 +94,10 @@ function sameAmount(decimal: string, baseUnits: string): boolean {
  * amount, currency and interval cannot be told apart this way.
  *
  * `payment_methods` is not echoed either, but an OPEN session reads currency "USD" exactly when
- * it was created card-only, so card-only params are compared against that, on both paths. What
- * remains invisible: `['crypto']` and `['crypto', 'card']` (and an absent list) look the same.
+ * it was created without crypto, so crypto-less params are compared against that, on both paths.
+ * What remains invisible: every list with crypto looks the same (`['crypto']`, `['crypto', 'card']`,
+ * `['crypto', 'paypal']`, all three, an absent list), and so does every list without it
+ * (`['card']`, `['paypal']`, `['card', 'paypal']`): card and PayPal are not visible on the session.
  *
  * Throws `OpenSessionPriceEndedError` when that price has ENDED (ending a product ends its
  * prices too): a new create for it would be refused with `price_ended`, so its open session is
@@ -108,7 +111,7 @@ export async function mismatchedFields(
   const fields: MismatchedField[] = [];
   if (session.mode !== params.mode) fields.push('mode');
   if (session.ui_mode !== 'popup') fields.push('ui_mode');
-  if (cardOnly(params.payment_methods) !== (session.currency === 'USD')) fields.push('payment_methods');
+  if (cryptoLess(params.payment_methods) !== (session.currency === 'USD')) fields.push('payment_methods');
   if (params.amount !== undefined) {
     if (!sameAmount(params.amount, session.amount)) fields.push('amount');
   } else if (fields.length === 0) {

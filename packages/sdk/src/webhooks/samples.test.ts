@@ -62,6 +62,7 @@ function validateToday(type: string, event: unknown): void {
   expect(validate(event), `${type}: ${JSON.stringify(validate.errors)}`).toBe(true);
 }
 
+// The types with a card sample; each has a PayPal sample too (an expired order has neither).
 const CARD_TYPES = [
   'checkout.session.completed', 'checkout.session.expired', 'checkout.session.canceled',
   'order.paid', 'order.duplicate_payment', 'payment.refunded', 'payment.disputed',
@@ -72,6 +73,7 @@ const CARD_TYPES = [
 it('validates every sample against the spec with every optional key present', () => {
   for (const type of WEBHOOK_EVENT_TYPES) validateToday(type, sampleEvent(type));
   for (const type of CARD_TYPES) validateToday(type, sampleEvent(type, { method: 'card' }));
+  for (const type of CARD_TYPES) validateToday(type, sampleEvent(type, { method: 'paypal' }));
   for (const type of WEBHOOK_EVENT_TYPES) validateToday(type, sampleEvent(type, { network: 'devnet' }));
 });
 
@@ -129,16 +131,74 @@ it('builds card samples', () => {
   expect(sampleEvent('subscription.payment_failed', { method: 'card' }).data.failure?.reason).toBe('CARD_DECLINED');
 });
 
-it('builds a payment.disputed sample by card, since only a card payment is disputed', () => {
+it('builds PayPal samples', () => {
+  const usd = (data: { currency: string; amount: string; fee_amount: string; network_fee_amount?: string; total_amount: string }, type: string) => {
+    expect(data.currency, type).toBe('USD');
+    expect(data.fee_amount, type).toBe('0');
+    expect(data.network_fee_amount, type).toBe('0');
+    expect(data.total_amount, type).toBe(data.amount);
+  };
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  for (const type of ['checkout.session.completed', 'checkout.session.expired', 'checkout.session.canceled'] as const) {
+    const session = sampleEvent(type, { method: 'paypal' }).data;
+    usd(session, type);
+    expect(session.customer.wallet, type).toBeNull();
+  }
+  expect(sampleEvent('checkout.session.completed', { method: 'paypal' }).data.payment)
+    .toEqual({ id: 'fian_pay_sample', status: 'SUCCEEDED', signature: null, gateway: 'paypal', method: 'paypal' });
+  expect(sampleEvent('checkout.session.expired', { method: 'paypal' }).data.payment)
+    .toEqual({ id: null, status: null, signature: null, gateway: null, method: null });
+
+  for (const type of ['order.paid', 'order.duplicate_payment'] as const) {
+    const order = sampleEvent(type, { method: 'paypal' }).data;
+    usd(order, type);
+    expect(order.customer.wallet, type).toBeNull();
+    expect(order.payment, type).toEqual({ id: 'fian_pay_sample', signature: null, gateway: 'paypal', method: 'paypal' });
+  }
+  expect(sampleEvent('order.duplicate_payment', { method: 'paypal' }).data.duplicate).toEqual({ signature: null, amount: '25000000', gateway: 'paypal' });
+
+  for (const type of ['payment.refunded', 'payment.disputed'] as const) {
+    const payment = sampleEvent(type, { method: 'paypal' }).data.payment;
+    usd(payment, type);
+    expect(payment, type).toMatchObject({ gateway: 'paypal', method: 'paypal', signature: null, slot: null, block_time: null, card: null });
+    expect(payment.customer.wallet, type).toBeNull();
+  }
+  const refund = sampleEvent('payment.refunded', { method: 'paypal' }).data.refund;
+  expect(refund).toMatchObject({ gateway: 'paypal', status: 'succeeded' });
+  // A PayPal refund's id is a UUID, not a `fian_ref_` id.
+  expect(refund.id).toMatch(UUID);
+  const dispute = sampleEvent('payment.disputed', { method: 'paypal' }).data.dispute;
+  expect(dispute.id.startsWith('fian_ppd_')).toBe(true);
+  expect(dispute).toMatchObject({ status: 'needs_response', amount: '25000000' });
+
+  for (const type of ['subscription.created', 'subscription.renewed', 'subscription.payment_failed', 'subscription.ended'] as const) {
+    const sub = sampleEvent(type, { method: 'paypal' }).data;
+    usd(sub, type);
+    expect(sub, type).toMatchObject({ gateway: 'paypal', method: 'paypal', card: null, plan_id: null });
+    expect(sub.customer.wallet, type).toBeNull();
+    expect(sub.payment.signature, type).toBeNull();
+  }
+  expect(sampleEvent('subscription.renewed', { method: 'paypal' }).data.period).toMatchObject({ amount_due: '25000000', fee_due: '0', network_fee_due: '0' });
+  // PayPal renewals reuse the card failure reasons.
+  expect(sampleEvent('subscription.payment_failed', { method: 'paypal' }).data.failure?.reason).toBe('CARD_DECLINED');
+  expect(sampleEvent('subscription.past_due', { method: 'paypal' }).data.failure?.reason).toBe('CARD_DECLINED');
+});
+
+it('builds a payment.disputed sample by card by default, since only a card or PayPal payment is disputed', () => {
   expect(sampleEvent('payment.disputed').data.payment.method).toBe('card');
   expect(sampleEvent('payment.disputed').data.dispute).toMatchObject({ id: 'fian_dsp_sample', status: 'needs_response' });
 });
 
 it('refuses a method the event type has no sample for', () => {
-  // @ts-expect-error a dispute is card only.
-  expect(() => sampleEvent('payment.disputed', { method: 'crypto' })).toThrow(/payment\.disputed/);
+  // @ts-expect-error a dispute is on a card or PayPal payment, never a crypto one.
+  expect(() => sampleEvent('payment.disputed', { method: 'crypto' })).toThrow('payment.disputed has no crypto sample; it has: card, paypal.');
   // @ts-expect-error an expired order was never paid, so it has no card form.
   expect(() => sampleEvent('order.expired', { method: 'card' })).toThrow(/order\.expired/);
+  // @ts-expect-error nor a PayPal form.
+  expect(() => sampleEvent('order.expired', { method: 'paypal' })).toThrow('order.expired has no paypal sample; it has: crypto.');
+  // @ts-expect-error no payment method on test.event.
+  expect(() => sampleEvent('test.event', { method: 'paypal' })).toThrow(FiantoError);
   for (const type of ['test.event', 'invoice.issued', 'invoice.paid', 'invoice.voided', 'invoice.payment_recorded', 'credit_note.issued', 'transfer.refund_due'] as const) {
     // @ts-expect-error no payment method on these events.
     expect(() => sampleEvent(type, { method: 'card' }), type).toThrow(FiantoError);

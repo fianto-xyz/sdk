@@ -75,6 +75,17 @@ it('accepts the sample of either rail', () => {
   expect(refundDelta(sampleEvent('payment.refunded', { method: 'card' }).data)).toBeGreaterThan(0n);
 });
 
+it('follows a PayPal refund exactly like a card one', () => {
+  const card = sampleEvent('payment.refunded', { method: 'card' }).data;
+  const paypal = sampleEvent('payment.refunded', { method: 'paypal' }).data;
+  expect(paypal.refund.gateway).toBe('paypal');
+  expect(refundDelta(paypal)).toBe(refundDelta(card));
+  for (const status of ['succeeded', 'dispute_lost', 'failed', 'reversed'] as const) {
+    const moved = (data: typeof card) => refundDelta({ ...data, refund: { ...data.refund, status } });
+    expect(moved(paypal), status).toBe(moved(card));
+  }
+});
+
 it('refuses an applied amount that is not a positive base-unit integer', () => {
   for (const applied of ['0', '-5', '1.5', '', ' 7', '0x10']) {
     expect(() => refundDelta(refunded('succeeded', applied).data), applied).toThrow(AmountError);
