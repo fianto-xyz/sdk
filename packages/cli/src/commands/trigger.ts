@@ -52,7 +52,7 @@ export async function trigger(
   }
 
   // Built first, before any request: a --method the type has no sample for (test.event, an
-  // invoice event, order.expired by card or PayPal, payment.disputed by crypto) is a usage error on every
+  // invoice event, transfer.refund_due, order.expired by card or PayPal, payment.disputed by crypto) is a usage error on every
   // path, the API one included.
   let event: ReturnType<typeof sampleEvent>;
   try {

@@ -131,6 +131,13 @@ describe('@fianto/sdk README', () => {
     expect(tree).toContain('payment_method_unavailable');
   });
 
+  it('says a card or PayPal payment carries no Fianto fee, and the network fee is crypto only', () => {
+    const text = section(SDK, 'Amounts').replace(/\s+/g, ' ');
+    expect(text).toContain('A card or PayPal payment carries no Fianto fee');
+    expect(text).toContain("A card or PayPal payment always reads `'0'`.");
+    expect(text).toContain('on every crypto subscription charge, the first one included, and on every one-time crypto payment');
+  });
+
   it('presents Currency as what money.format takes', () => {
     expect(section(SDK, 'Amounts')).toMatch(/money\.format\(base, currency\)[^\n]*`Currency`/);
   });
@@ -227,6 +234,16 @@ describe('@fianto/sdk README: PayPal payments', () => {
     expect(text).toContain('fian_ppd_');
     expect(text).toContain('paypal_account');
     expect(text).toContain("sampleEvent('order.paid', { method: 'paypal' })");
+  });
+
+  it('says when a refund made in PayPal during a lost or accepted dispute is published', () => {
+    expect(paypal().replace(/\s+/g, ' ')).toContain(
+      'A refund made in PayPal while the payment has a lost or accepted dispute is published as `dispute_lost` with its own refund id (a UUID), but only when it raises `refunded_amount`; otherwise nothing is published.',
+    );
+  });
+
+  it('says a PayPal duplicate is a refund Fianto asks PayPal for', () => {
+    expect(paypal().replace(/\s+/g, ' ')).toContain('Fianto asks PayPal to refund it in full');
   });
 
   it('never claims what the PayPal facts forbid', () => {

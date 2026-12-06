@@ -129,6 +129,7 @@ describe('trigger', () => {
     it('refuses a method the event has no sample for, naming the type', async () => {
       for (const [type, method] of [
         ['payment.disputed', 'crypto'], ['order.expired', 'card'], ['order.expired', 'paypal'], ['invoice.paid', 'card'], ['test.event', 'paypal'],
+        ['transfer.refund_due', 'card'], ['transfer.refund_due', 'paypal'],
       ] as const) {
         const { output, fetch } = fakeDeps();
         await expect(

@@ -357,19 +357,19 @@ It throws an `AmountError` for a currency it does not know, and also takes `{ sy
 price, what reaches the merchant), `fee_amount` (Fianto's fee), `network_fee_amount` and
 `total_amount`, which is always `amount + fee_amount + network_fee_amount`:
 
-- **A card payment carries no Fianto fee:** a card payment, an order or session charged by card
-  and a card subscription read `fee_amount` and `network_fee_amount` `"0"`, and `total_amount`
-  equals `amount`. Stripe's own fees are charged in the merchant's Stripe account. The rest of
-  this list is about crypto.
-- `network_fee_amount` is a flat fee that the **payer** pays on every subscription charge, the
-  first one included, and on every one-time payment. It goes to Fianto with the fee. Its amount is
+- **A card or PayPal payment carries no Fianto fee:** a card or PayPal payment, an order or
+  session charged by card or PayPal, and a card or PayPal subscription read `fee_amount` and
+  `network_fee_amount` `"0"`, and `total_amount` equals `amount`. Stripe's own fees are charged in
+  the merchant's Stripe account. The rest of this list is about crypto.
+- `network_fee_amount` is a flat fee that the **payer** pays on every crypto subscription charge,
+  the first one included, and on every one-time crypto payment. It goes to Fianto with the fee. Its amount is
   a Fianto setting (currently 0.01 USDC, `'10000'`).
 - On a subscription it is fixed per plan when the plan is created and never changes for that plan;
   a subscription from a plan created before the fee existed carries `'0'`.
 - On a one-time crypto payment it is fixed on the order and its `mode: 'payment'` session when
   the checkout is created, and the payment copies its session's. It is `'0'` when the one-time fee
   was off, as on every checkout opened before 29 October 2026, when one-time payments started
-  carrying it. A card payment always reads `'0'`.
+  carrying it. A card or PayPal payment always reads `'0'`.
 - On a subscription, `total_amount` is what every charge takes (the cap the payer signed). In a
   webhook's `period`, `network_fee_due` is that period's share, next to `amount_due` and
   `fee_due`.
@@ -484,7 +484,7 @@ One callback per event type, each typed with that event:
 |---|---|
 | `onCheckoutSessionCompleted` / `onCheckoutSessionExpired` / `onCheckoutSessionCanceled` | `checkout.session.completed` / `.expired` / `.canceled` |
 | `onOrderPaid` / `onOrderExpired` / `onOrderDuplicatePayment` | `order.paid` / `order.expired` / `order.duplicate_payment` |
-| `onPaymentRefunded` / `onPaymentDisputed` | `payment.refunded` / `payment.disputed` (see [Card payments](#card-payments)) |
+| `onPaymentRefunded` / `onPaymentDisputed` | `payment.refunded` / `payment.disputed` (see [Card payments](#card-payments) and [PayPal payments](#paypal-payments)) |
 | `onSubscriptionCreated` / `onSubscriptionRenewed` / `onSubscriptionPastDue` / `onSubscriptionPaymentFailed` | `subscription.created` / `.renewed` / `.past_due` / `.payment_failed` |
 | `onSubscriptionEnded` / `onSubscriptionCancelScheduled` / `onSubscriptionCancelWithdrawn` | `subscription.ended` / `.cancel_scheduled` / `.cancel_withdrawn` |
 | `onInvoiceIssued` / `onInvoicePaid` / `onInvoiceVoided` / `onInvoicePaymentRecorded` | `invoice.issued` / `.paid` / `.voided` / `.payment_recorded` |
@@ -759,11 +759,12 @@ try {
 - **When a card can be offered.** The amount is whole cents, from $0.50 to $999,999.99 (fianto's
   own card limit), and the merchant's Stripe connection is active with card payments on. A
   subscription session also needs card subscriptions, which the merchant switches on in the
-  dashboard separately from card payments; until they do, a subscription is paid in crypto.
+  dashboard separately from card payments; until they do, a subscription is never charged by card.
 - **Otherwise,** `['card']` throws at create: `isFiantoError(err, 'payment_method_unavailable')`,
   with `err.method === 'card'`. A refused create makes nothing (no order, no session), so retry
   the same `order_id` with `['crypto']`, as the snippet does. A list with `'crypto'` (or no
-  `payment_methods`) is never refused: the checkout page then offers what it can, crypto at least.
+  `payment_methods`) is never refused with `payment_method_unavailable`: the checkout page then
+  offers what it can, crypto at least.
   A list without crypto is refused only when no method in it can be offered. `err.method` is
   `'paypal'` when the list asked for PayPal but not card, and `'card'` otherwise.
 - **What the browser sees.** The checkout handler relays this error as `'Card payment is not
@@ -932,7 +933,7 @@ outside the dispute process while the dispute is open"
 ### Card subscriptions
 
 The merchant switches card subscriptions on in the dashboard, separately from card payments, by
-accepting their terms. Until they do, every subscription is crypto. A card subscription sends the
+accepting their terms. Until they do, no subscription is charged by card. A card subscription sends the
 same `subscription.*` events.
 Its `method` is `'card'`, `currency` `"USD"`, fees `"0"`, `plan_id` null, `customer.wallet` null,
 and `card` is the saved card (`{ brand, last4 }`, either half nullable). Its charge's
@@ -1018,7 +1019,7 @@ Branch on `method === 'card'`, then `method === 'paypal'`, then `else` (crypto),
 [Card payments](#one-webhook-handler-for-every-rail). Code that checks only `=== 'card'` and treats
 everything else as crypto will put PayPal payments in the crypto branch, where `signature` is null.
 
-A PayPal charge on an already-paid order is refunded in full automatically:
+For a PayPal charge on an already-paid order, Fianto asks PayPal to refund it in full:
 `order.duplicate_payment` then carries `duplicate: { signature: null, amount, gateway: 'paypal' }`.
 
 ### PayPal refunds and disputes
@@ -1026,8 +1027,9 @@ A PayPal charge on an already-paid order is refunded in full automatically:
 Refunds are made in the dashboard. A refund the merchant makes in their own PayPal account is
 picked up too. Either way `payment.refunded` fires with `refund.gateway: 'paypal'`, and a PayPal
 refund's `refund.id` is a UUID, not a `fian_ref_` id. Follow the figure with `refundDelta` exactly
-as for a card (see [Refunds](#refunds)). A refund made in PayPal while a lost dispute already
-covers the payment is published as `dispute_lost`, with its own refund id.
+as for a card (see [Refunds](#refunds)). A refund made in PayPal while the payment has a lost or
+accepted dispute is published as `dispute_lost` with its own refund id (a UUID), but only when it
+raises `refunded_amount`; otherwise nothing is published.
 
 A buyer can open a dispute in PayPal. `payment.disputed` then carries the PayPal payment and its
 dispute, with `dispute.id` starting `fian_ppd_` (a card dispute's starts `fian_dsp_`). The status
@@ -1091,9 +1093,9 @@ payment** — it only means the customer's browser believes the checkout finishe
 only on a verified `order.paid` (or `checkout.session.completed`) webhook, or an explicit
 server-side `fianto.orders.retrieve(id)` / `fianto.checkoutSessions.retrieve(id)` call that shows
 a paid status. Never tell a customer "nothing was charged" based on the browser's view alone —
-you cannot see from there whether a transaction is still confirming on-chain, or a card payment
-still settling. A paid order is not final either: it can be refunded, and a card payment can be
-disputed (see [Card payments](#card-payments)).
+you cannot see from there whether a transaction is still confirming on-chain, or a card or PayPal
+payment still settling. A paid order is not final either: it can be refunded, and a card or PayPal
+payment can be disputed (see [Card payments](#card-payments) and [PayPal payments](#paypal-payments)).
 
 ## Troubleshooting
 

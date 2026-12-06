@@ -31,8 +31,8 @@ const RELAYED: Readonly<Record<string, string>> = {
   // The merchant's own setup or checkout params were refused.
   merchant_token_account_missing: "This shop's wallet cannot receive USDC yet.",
   // `payment_methods` left crypto out and no gateway can offer what it asked for (the error passed
-  // to onError carries `method`). A list with `crypto` is never refused. The PayPal sentence is
-  // chosen in `messageFor` when `method` is 'paypal'.
+  // to onError carries `method`). A list with `crypto` is never refused with this code. The PayPal
+  // sentence is chosen in `messageFor` when `method` is 'paypal'.
   payment_method_unavailable: 'Card payment is not available for this checkout.',
   validation_failed: 'fianto refused the checkout parameters. The error passed to onError names the field.',
   url_insecure: 'success_url and cancel_url must be https URLs.',

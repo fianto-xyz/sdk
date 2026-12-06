@@ -161,7 +161,8 @@ $ fianto trigger order.paid --forward-to http://localhost:3000/api/webhooks/fian
 ```
 
 A type with no such form is a usage error (exit `2`): `--method card` or `--method paypal` on
-`order.expired`, the invoice events or `test.event`, and `--method crypto` on `payment.disputed`.
+`order.expired`, the invoice events, `transfer.refund_due` or `test.event`, and `--method crypto` on
+`payment.disputed`.
 So is any value other than `crypto`, `card` or `paypal`, and `--method` without `--forward-to`
 (fianto itself only ever sends `test.event`, which has no payment method).
 
