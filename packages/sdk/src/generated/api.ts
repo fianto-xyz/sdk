@@ -1700,7 +1700,7 @@ export interface components {
             order_id: string;
             /** Format: date-time */
             paid_at: string | null;
-            /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto" or "stripe"/"card"); a card payment has no signature. All null while nothing pays the order. */
+            /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto", "stripe"/"card" or "paypal"/"paypal"); a card or PayPal payment has no signature. All null while nothing pays the order. */
             payment: {
                 gateway: ("solana" | "stripe" | "paypal") | null;
                 id: string | null;
@@ -1708,7 +1708,7 @@ export interface components {
                 signature: string | null;
             };
             /**
-             * @description How much of the order's payment was refunded (Stripe Plan 4; crypto and card alike): `none`, `partial` or `full`. The order stays `PAID`. `none` while nothing has paid it.
+             * @description How much of the order's payment was refunded (Stripe Plan 4; crypto, card and PayPal alike): `none`, `partial` or `full`. The order stays `PAID`. `none` while nothing has paid it.
              * @enum {string}
              */
             refund_status: "none" | "partial" | "full";
@@ -1723,7 +1723,7 @@ export interface components {
             amount: string;
             /** Format: date-time */
             block_time: string | null;
-            /** @description A card payment's card; null for crypto, and for a card payment whose card details are not recorded. */
+            /** @description A card payment's card; null for crypto and for a PayPal payment, and for a card payment whose card details are not recorded. */
             card: {
                 brand: string | null;
                 last4: string | null;
@@ -1732,11 +1732,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             /**
-             * @description "USDC" for crypto, "USD" for a card (charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units).
+             * @description "USDC" for crypto, "USD" for a card or PayPal payment (charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units).
              * @enum {string}
              */
             currency: "USDC" | "USD";
-            /** @description `wallet` is null for a card payer (a card customer has no wallet). */
+            /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet). */
             customer: {
                 email: string | null;
                 id: string | null;
@@ -1761,19 +1761,19 @@ export interface components {
              * @enum {string}
              */
             network: "devnet" | "mainnet";
-            /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card payment. */
+            /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card or PayPal payment. */
             network_fee_amount: string;
             /** @constant */
             object: "payment";
             order_id: string | null;
             /**
-             * @description How much of `amount` was refunded (Stripe Plan 4; crypto and card alike): `none`, `partial` or `full`. Derived from `refunded_amount`. A refund never changes `status`: a refunded payment stays `SUCCEEDED`.
+             * @description How much of `amount` was refunded (Stripe Plan 4; crypto, card and PayPal alike): `none`, `partial` or `full`. Derived from `refunded_amount`. A refund never changes `status`: a refunded payment stays `SUCCEEDED`.
              * @enum {string}
              */
             refund_status: "none" | "partial" | "full";
             /** @description What was refunded of `amount`, 6-decimal base units of `currency`; "0" when nothing was. */
             refunded_amount: string;
-            /** @description The Solana signature; null for a card payment (no chain transaction), like `slot` and `block_time`. */
+            /** @description The Solana signature; null for a card or PayPal payment (no chain transaction), like `slot` and `block_time`. */
             signature: string | null;
             slot: string | null;
             /** @enum {string} */
@@ -1840,7 +1840,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             /**
-             * @description "USD" when the session is card-only, or once a card has paid it (then `payment.gateway` is "stripe", status SUCCEEDED, signature null, and the fees read "0"); otherwise "USDC". While a card try is in progress the session has no payment yet. Charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units either way.
+             * @description "USD" when the session leaves crypto out (`payment_methods` without "crypto"), or once a card or PayPal payment has paid it (then `payment.gateway` is "stripe" or "paypal", status SUCCEEDED, signature null, and the fees read "0"); otherwise "USDC". While a card or PayPal try is in progress the session has no payment yet. Charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units either way.
              * @enum {string}
              */
             currency: "USDC" | "USD";
@@ -1862,7 +1862,7 @@ export interface components {
             expired_at: string | null;
             /** Format: date-time */
             expires_at: string;
-            /** @description "0" for a session charged by card (card-only, or paid by card): fianto takes no fee on card. */
+            /** @description "0" for a session charged by card or PayPal (one that leaves crypto out, or one paid by card or PayPal): fianto takes no fee on card or PayPal. */
             fee_amount: string;
             id: string;
             /**
@@ -1887,7 +1887,7 @@ export interface components {
              * @enum {string}
              */
             network: "devnet" | "mainnet";
-            /** @description The flat network fee the payer pays on top of `amount`: in SUBSCRIPTION mode the plan's, part of every charge; in PAYMENT mode the one-time fee ("0" when the session was created with it off, as every session before 2026-10-29 was). "0" for a session charged by card (card-only, or paid by card). */
+            /** @description The flat network fee the payer pays on top of `amount`: in SUBSCRIPTION mode the plan's, part of every charge; in PAYMENT mode the one-time fee ("0" when the session was created with it off, as every session before 2026-10-29 was). "0" for a session charged by card or PayPal (one that leaves crypto out, or one paid by card or PayPal). */
             network_fee_amount: string;
             /** @constant */
             object: "checkout_session";
@@ -1897,7 +1897,7 @@ export interface components {
                 status: "PENDING" | "PAID" | "EXPIRED" | "CANCELED";
             } | null;
             order_id: string;
-            /** @description The live payment (null while there is none): `gateway` / `method` say how it was paid, "solana" / "crypto" or "stripe" / "card". `signature` is null for a card payment (no chain transaction). */
+            /** @description The live payment (null while there is none): `gateway` / `method` say how it was paid, "solana" / "crypto", "stripe" / "card" or "paypal" / "paypal". `signature` is null for a card or PayPal payment (no chain transaction). */
             payment: {
                 /**
                  * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
@@ -1922,7 +1922,7 @@ export interface components {
                 status: "ACTIVE" | "PAST_DUE" | "ENDED";
             } | null;
             success_url: string;
-            /** @description amount + fee_amount + network_fee_amount: what the payer is charged now (`amount` for a session charged by card). */
+            /** @description amount + fee_amount + network_fee_amount: what the payer is charged now (`amount` for a session charged by card or PayPal). */
             total_amount: string;
             /** @enum {string} */
             ui_mode: "redirect" | "popup";
@@ -1953,7 +1953,7 @@ export interface components {
             current_period_index: number;
             /** Format: date-time */
             current_period_start: string;
-            /** @description `wallet` is null for a card (Stripe) subscriber with no wallet. */
+            /** @description `wallet` is null for a card (Stripe) or PayPal subscriber with no wallet. */
             customer: {
                 email: string | null;
                 id: string | null;
@@ -2294,7 +2294,7 @@ export interface components {
             order_id: string;
             /** Format: date-time */
             paid_at: string | null;
-            /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto" or "stripe"/"card"); a card payment has no signature. All null while nothing pays the order. */
+            /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto", "stripe"/"card" or "paypal"/"paypal"); a card or PayPal payment has no signature. All null while nothing pays the order. */
             payment: {
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
                 gateway?: ("solana" | "stripe" | "paypal") | null;
@@ -2354,7 +2354,7 @@ export interface components {
             order_id: string;
             /** Format: date-time */
             paid_at: string | null;
-            /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto" or "stripe"/"card"); a card payment has no signature. All null while nothing pays the order. */
+            /** @description The order's live payment: `gateway`/`method` say how it was paid ("solana"/"crypto", "stripe"/"card" or "paypal"/"paypal"); a card or PayPal payment has no signature. All null while nothing pays the order. */
             payment: {
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
                 gateway?: ("solana" | "stripe" | "paypal") | null;
@@ -2397,7 +2397,7 @@ export interface components {
                 amount: string;
                 /** Format: date-time */
                 block_time: string | null;
-                /** @description A card payment's card; null for crypto, and for a card payment whose card details are not recorded. */
+                /** @description A card payment's card; null for crypto and for a PayPal payment, and for a card payment whose card details are not recorded. */
                 card: {
                     brand: string | null;
                     last4: string | null;
@@ -2406,11 +2406,11 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
                 /**
-                 * @description "USDC" for crypto, "USD" for a card (charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units).
+                 * @description "USDC" for crypto, "USD" for a card or PayPal payment (charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units).
                  * @enum {string}
                  */
                 currency: "USDC" | "USD";
-                /** @description `wallet` is null for a card payer (a card customer has no wallet). */
+                /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet). */
                 customer: {
                     email: string | null;
                     id: string | null;
@@ -2430,19 +2430,19 @@ export interface components {
                  * @enum {string}
                  */
                 method: "crypto" | "card" | "paypal";
-                /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card payment. */
+                /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card or PayPal payment. */
                 network_fee_amount: string;
                 /** @constant */
                 object: "payment";
                 order_id: string | null;
                 /**
-                 * @description How much of `amount` was refunded (Stripe Plan 4; crypto and card alike): `none`, `partial` or `full`. Derived from `refunded_amount`. A refund never changes `status`: a refunded payment stays `SUCCEEDED`.
+                 * @description How much of `amount` was refunded (Stripe Plan 4; crypto, card and PayPal alike): `none`, `partial` or `full`. Derived from `refunded_amount`. A refund never changes `status`: a refunded payment stays `SUCCEEDED`.
                  * @enum {string}
                  */
                 refund_status: "none" | "partial" | "full";
                 /** @description What was refunded of `amount`, 6-decimal base units of `currency`; "0" when nothing was. */
                 refunded_amount: string;
-                /** @description The Solana signature; null for a card payment (no chain transaction), like `slot` and `block_time`. */
+                /** @description The Solana signature; null for a card or PayPal payment (no chain transaction), like `slot` and `block_time`. */
                 signature: string | null;
                 slot: string | null;
                 /** @enum {string} */
@@ -2459,7 +2459,7 @@ export interface components {
                 amount: string;
                 /** Format: date-time */
                 block_time: string | null;
-                /** @description A card payment's card; null for crypto, and for a card payment whose card details are not recorded. */
+                /** @description A card payment's card; null for crypto and for a PayPal payment, and for a card payment whose card details are not recorded. */
                 card: {
                     brand: string | null;
                     last4: string | null;
@@ -2468,11 +2468,11 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
                 /**
-                 * @description "USDC" for crypto, "USD" for a card (charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units).
+                 * @description "USDC" for crypto, "USD" for a card or PayPal payment (charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units).
                  * @enum {string}
                  */
                 currency: "USDC" | "USD";
-                /** @description `wallet` is null for a card payer (a card customer has no wallet). */
+                /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet). */
                 customer: {
                     email: string | null;
                     id: string | null;
@@ -2492,19 +2492,19 @@ export interface components {
                  * @enum {string}
                  */
                 method: "crypto" | "card" | "paypal";
-                /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card payment. */
+                /** @description The flat network fee the payer paid on top of `amount`: a subscription charge's, or a one-time crypto payment's (copied from its checkout session; "0" when the one-time fee was off, as on every one before 2026-10-29). "0" for a card or PayPal payment. */
                 network_fee_amount: string;
                 /** @constant */
                 object: "payment";
                 order_id: string | null;
                 /**
-                 * @description How much of `amount` was refunded (Stripe Plan 4; crypto and card alike): `none`, `partial` or `full`. Derived from `refunded_amount`. A refund never changes `status`: a refunded payment stays `SUCCEEDED`.
+                 * @description How much of `amount` was refunded (Stripe Plan 4; crypto, card and PayPal alike): `none`, `partial` or `full`. Derived from `refunded_amount`. A refund never changes `status`: a refunded payment stays `SUCCEEDED`.
                  * @enum {string}
                  */
                 refund_status: "none" | "partial" | "full";
                 /** @description What was refunded of `amount`, 6-decimal base units of `currency`; "0" when nothing was. */
                 refunded_amount: string;
-                /** @description The Solana signature; null for a card payment (no chain transaction), like `slot` and `block_time`. */
+                /** @description The Solana signature; null for a card or PayPal payment (no chain transaction), like `slot` and `block_time`. */
                 signature: string | null;
                 slot: string | null;
                 /** @enum {string} */
@@ -2528,7 +2528,7 @@ export interface components {
                 /** @description A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during an already-lost dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's. */
                 id: string;
                 /**
-                 * @description What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card dispute was lost, or a dispute already lost now reads a higher amount; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.
+                 * @description What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card or PayPal dispute was lost, or a dispute already lost now reads a higher amount, or a PayPal dashboard refund was made during an already-lost dispute; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A card refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.
                  * @enum {string}
                  */
                 status: "succeeded" | "dispute_lost" | "failed" | "reversed";
@@ -2547,7 +2547,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             /**
-             * @description "USD" when the session is card-only, or once a card has paid it (then `payment.gateway` is "stripe", status SUCCEEDED, signature null, and the fees read "0"); otherwise "USDC". While a card try is in progress the session has no payment yet. Charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units either way.
+             * @description "USD" when the session leaves crypto out (`payment_methods` without "crypto"), or once a card or PayPal payment has paid it (then `payment.gateway` is "stripe" or "paypal", status SUCCEEDED, signature null, and the fees read "0"); otherwise "USDC". While a card or PayPal try is in progress the session has no payment yet. Charged in US dollars, 1:1 with USDC; amounts stay in 6-decimal base units either way.
              * @enum {string}
              */
             currency: "USDC" | "USD";
@@ -2591,7 +2591,7 @@ export interface components {
             /** @constant */
             object: "checkout_session";
             order_id: string;
-            /** @description The live payment; every key null while there is none. `gateway` / `method`: "solana" / "crypto" or "stripe" / "card". */
+            /** @description The live payment; every key null while there is none. `gateway` / `method`: "solana" / "crypto", "stripe" / "card" or "paypal" / "paypal". */
             payment: {
                 /** @description Absent on events created before card payments (November 2026); on such an event a non-null `payment.id` is a "solana" / "crypto" payment. */
                 gateway?: ("solana" | "stripe" | "paypal") | null;
@@ -2639,7 +2639,7 @@ export interface components {
             current_period_index: number;
             /** Format: date-time */
             current_period_start: string;
-            /** @description `wallet` is null for a card (Stripe) subscriber with no wallet. */
+            /** @description `wallet` is null for a card (Stripe) or PayPal subscriber with no wallet. */
             customer: {
                 email: string | null;
                 id: string | null;
@@ -2692,7 +2692,7 @@ export interface components {
             /** @constant */
             object: "subscription";
             order_id: string;
-            /** @description For a card subscription's charge `signature` is null (a card payment has no chain transaction). */
+            /** @description For a card or PayPal subscription's charge `signature` is null (such a payment has no chain transaction). */
             payment: {
                 id: string | null;
                 signature: string | null;
