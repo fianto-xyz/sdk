@@ -189,7 +189,7 @@ function refunded(context: Context): WebhookEventMap['payment.refunded'] {
     return {
       payment: payment(context, '10000000'),
       // A PayPal refund's id is a UUID.
-      refund: { id: '00000000-0000-4000-8000-000000000002', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'paypal' },
+      refund: { id: '01938a6e-5c00-7000-8000-000000000002', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'paypal' },
     };
   }
   return {

@@ -37,10 +37,11 @@ Commands:
   events tail --forward-to <url> [--secret <whsec_>|--secret-file <path>] [--since <duration>] [--type <type>] [--interval <ms>]
                                                forward live events to a local URL (since default 5m,
                                                interval default 2000ms, Ctrl-C to stop)
-  trigger <type> [--forward-to <url>] [--secret <whsec_>|--secret-file <path>] [--allow-remote] [--method crypto|card]
+  trigger <type> [--forward-to <url>] [--secret <whsec_>|--secret-file <path>] [--allow-remote] [--method crypto|card|paypal]
                                                send test.event via fianto, or POST a signed local
                                                sample of <type> to --forward-to (loopback only
-                                               unless --allow-remote; --method card = the card form)
+                                               unless --allow-remote; --method card or paypal =
+                                               the card or PayPal form)
   sign --payload <file> [--secret <whsec_>|--secret-file <path>] [--id <id>] [--timestamp <unix>]
                                                print signed webhook headers and a curl command for a payload
   help                                        show this help
@@ -174,8 +175,8 @@ async function dispatchEvents(rest: string[], values: Flags, deps: Deps): Promis
 }
 
 function parseMethod(raw: string | undefined): SampleMethod<WebhookEventType> | undefined {
-  if (raw === undefined || raw === 'crypto' || raw === 'card') return raw;
-  throw new UsageError(`Invalid --method (${raw}): expected crypto or card.`);
+  if (raw === undefined || raw === 'crypto' || raw === 'card' || raw === 'paypal') return raw;
+  throw new UsageError(`Invalid --method (${raw}): expected crypto, card or paypal.`);
 }
 
 function parseLimit(raw: string | undefined): number {

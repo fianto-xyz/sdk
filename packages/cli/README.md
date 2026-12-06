@@ -129,7 +129,7 @@ Forwarding events from the last 5m to http://localhost:3000/api/webhooks/fianto 
   — nothing else already gathered for that poll's batch goes out afterward, and no new poll
   starts. A second Ctrl-C stops immediately instead of waiting even for that.
 
-### `fianto trigger <type> [--forward-to <url>] [--secret <whsec_>|--secret-file <path>] [--allow-remote] [--method crypto|card]`
+### `fianto trigger <type> [--forward-to <url>] [--secret <whsec_>|--secret-file <path>] [--allow-remote] [--method crypto|card|paypal]`
 
 Two different things depending on the type and `--forward-to` — see [Safety
 split](#safety-split) below.
@@ -145,21 +145,25 @@ $ fianto trigger order.paid --forward-to http://localhost:3000/api/webhooks/fian
 → 200 order.paid (local sample)
 ```
 
-**`--method crypto|card`** picks which rail the sample is for (`sampleEvent(type, { method })`).
+**`--method crypto|card|paypal`** picks which rail the sample is for (`sampleEvent(type, { method })`).
 `card` builds the card form: US dollars, no Fianto fee (fees `'0'`), no signature, no wallet, a Visa
-ending 4242.
-The default is crypto, except `payment.disputed`, which is always card (only a card payment can
-be disputed). The status line says when the sample is a card one:
+ending 4242. `paypal` builds the PayPal form: US dollars, fees `'0'`, no signature, no wallet and no
+card.
+The default is crypto, except `payment.disputed`, which is card by default and can also be PayPal
+(only a card or PayPal payment can be disputed). The status line says when the sample is a card or
+PayPal one:
 
 ```
 $ fianto trigger order.paid --forward-to http://localhost:3000/api/webhooks/fianto --secret whsec_... --method card
 → 200 order.paid (local card sample)
+$ fianto trigger order.paid --forward-to http://localhost:3000/api/webhooks/fianto --secret whsec_... --method paypal
+→ 200 order.paid (local PayPal sample)
 ```
 
-A type with no such form is a usage error (exit `2`): `--method card` on `order.expired`, the
-invoice events or `test.event`, and `--method crypto` on `payment.disputed`. So is any value other
-than `crypto` or `card`, and `--method` without `--forward-to` (fianto itself only ever sends
-`test.event`, which has no payment method).
+A type with no such form is a usage error (exit `2`): `--method card` or `--method paypal` on
+`order.expired`, the invoice events or `test.event`, and `--method crypto` on `payment.disputed`.
+So is any value other than `crypto`, `card` or `paypal`, and `--method` without `--forward-to`
+(fianto itself only ever sends `test.event`, which has no payment method).
 
 - **`--forward-to` only accepts a loopback URL** — `localhost`, an address in `127.0.0.0/8`, or
   `[::1]` — **unless `--allow-remote` is passed.** A signed sample is indistinguishable from a

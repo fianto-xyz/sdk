@@ -237,14 +237,23 @@ describe('main: events tail, trigger, sign usage errors', () => {
     expect(lines).toEqual(['→ 200 order.paid (local sample)']);
   });
 
-  it('exits 2 with a usage line for --method paypal', async () => {
+  it('exits 2 with a usage line for an unknown --method', async () => {
     const fetch = vi.fn(async () => new Response('ok', { status: 200 }));
     const { d, errors } = deps({ env: {}, fetch: fetch as never });
-    expect(await main(['trigger', 'order.paid', '--forward-to', 'http://localhost:3000/wh', '--secret', SECRET, '--method', 'paypal'], d)).toBe(2);
-    expect(errors[0]).toBe('Invalid --method (paypal): expected crypto or card.');
+    expect(await main(['trigger', 'order.paid', '--forward-to', 'http://localhost:3000/wh', '--secret', SECRET, '--method', 'x'], d)).toBe(2);
+    expect(errors[0]).toBe('Invalid --method (x): expected crypto, card or paypal.');
     expect(errors.join('\n')).toContain('Usage: fianto <command> [options]');
-    expect(errors.join('\n')).toContain('[--method crypto|card]');
+    expect(errors.join('\n')).toContain('[--method crypto|card|paypal]');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('runs trigger --method paypal end to end through main', async () => {
+    const fetch = vi.fn(async () => new Response('ok', { status: 200 }));
+    const { d, lines } = deps({ env: {}, fetch: fetch as never });
+    expect(await main(['trigger', 'order.paid', '--forward-to', 'http://localhost:3000/wh', '--secret', SECRET, '--method', 'paypal'], d)).toBe(0);
+    const [, init] = fetch.mock.calls[0]! as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).data.payment).toMatchObject({ method: 'paypal', gateway: 'paypal', signature: null });
+    expect(lines).toEqual(['→ 200 order.paid (local PayPal sample)']);
   });
 
   it('runs trigger --method card end to end through main', async () => {

@@ -99,6 +99,18 @@ describe('trigger', () => {
       expect(lines).toEqual(['→ 200 order.paid (local sample)']);
     });
 
+    it('signs a PayPal sample with --method paypal', async () => {
+      const { verifyWebhook } = await import('@fianto/sdk/webhooks');
+      const { output, fetch, lines } = fakeDeps();
+      await trigger('order.paid', { forwardTo: 'http://localhost:3000/wh', secret, method: 'paypal' }, noClient, { fetch: fetch as never, output });
+      const [, init] = fetch.mock.calls[0]! as unknown as [string, RequestInit];
+      const event = await verifyWebhook(init.body as string, init.headers as Record<string, string>, { secret });
+      if (event.type !== 'order.paid') throw new Error('not order.paid');
+      expect(event.data.payment).toMatchObject({ method: 'paypal', gateway: 'paypal', signature: null });
+      expect(event.data.currency).toBe('USD');
+      expect(lines).toEqual(['→ 200 order.paid (local PayPal sample)']);
+    });
+
     it('refuses --method on test.event, with or without --forward-to, and calls nothing', async () => {
       const client = { webhookEndpoint: { sendTestEvent: vi.fn() } };
       for (const forwardTo of [undefined, 'http://localhost:3000/wh']) {
@@ -115,7 +127,9 @@ describe('trigger', () => {
     });
 
     it('refuses a method the event has no sample for, naming the type', async () => {
-      for (const [type, method] of [['payment.disputed', 'crypto'], ['order.expired', 'card'], ['invoice.paid', 'card']] as const) {
+      for (const [type, method] of [
+        ['payment.disputed', 'crypto'], ['order.expired', 'card'], ['order.expired', 'paypal'], ['invoice.paid', 'card'], ['test.event', 'paypal'],
+      ] as const) {
         const { output, fetch } = fakeDeps();
         await expect(
           trigger(type, { forwardTo: 'http://localhost:3000/wh', secret, method }, noClient, { fetch: fetch as never, output }),
@@ -125,10 +139,19 @@ describe('trigger', () => {
       }
     });
 
-    it('says card for every card sample, the unpaid ones included, and never for crypto', async () => {
+    it('a dispute is card or PayPal only: --method crypto names both', async () => {
+      const { output, fetch } = fakeDeps();
+      await expect(
+        trigger('payment.disputed', { forwardTo: 'http://localhost:3000/wh', secret, method: 'crypto' }, noClient, { fetch: fetch as never, output }),
+      ).rejects.toThrow('--method crypto: payment.disputed has no crypto sample; it has: card, paypal.');
+    });
+
+    it('says card or PayPal for every such sample, the unpaid ones included, and never for crypto', async () => {
       for (const [type, method, word] of [
         ['checkout.session.expired', 'card', 'card '], ['subscription.cancel_withdrawn', 'card', 'card '],
         ['payment.refunded', 'card', 'card '], ['checkout.session.expired', undefined, ''], ['invoice.paid', undefined, ''],
+        ['checkout.session.expired', 'paypal', 'PayPal '], ['subscription.cancel_withdrawn', 'paypal', 'PayPal '],
+        ['payment.disputed', 'paypal', 'PayPal '], ['order.duplicate_payment', 'paypal', 'PayPal '],
       ] as const) {
         const { output, fetch, lines } = fakeDeps();
         await trigger(type, { forwardTo: 'http://localhost:3000/wh', secret, method }, noClient, { fetch: fetch as never, output });
@@ -136,7 +159,7 @@ describe('trigger', () => {
       }
     });
 
-    it('signs a payment.disputed sample with no --method (a dispute is card only)', async () => {
+    it('signs a payment.disputed sample with no --method as card (its default)', async () => {
       const { output, fetch, lines } = fakeDeps();
       await trigger('payment.disputed', { forwardTo: 'http://localhost:3000/wh', secret }, noClient, { fetch: fetch as never, output });
       expect(fetch).toHaveBeenCalledTimes(1);

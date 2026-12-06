@@ -76,12 +76,24 @@ describe('every README', () => {
     for (const path of readmes()) expect(read(path), path).not.toContain('totalUsdc');
   });
 
-  it('comments every cart amount as a decimal USD price for both rails', () => {
-    const comment = '// decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card)';
+  it('comments every cart amount as a decimal USD price for every rail', () => {
+    const comment = '// decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card or PayPal)';
     for (const path of readmes()) {
       for (const line of read(path).split('\n').filter((l) => /amount: cart\.total\b/.test(l))) {
         expect(line.trim(), path).toBe(`amount: cart.total, ${comment}`);
       }
+    }
+  });
+
+  it('never teaches "card, else crypto": every card check is followed by a PayPal check', () => {
+    for (const path of readmes()) {
+      const text = read(path);
+      for (const match of text.matchAll(/if \([^)\n]*method === 'card'\)/g)) {
+        // The next 600 characters must hold the PayPal branch before the next card check.
+        const after = text.slice(match.index! + match[0].length, match.index! + match[0].length + 600);
+        expect(after, `${path} at ${match.index}`).toMatch(/=== 'paypal'/);
+      }
+      expect(text, path).not.toMatch(/`method === 'card'`, then `else`/);
     }
   });
 
@@ -132,9 +144,12 @@ describe('@fianto/sdk README', () => {
       expect(card()).toContain('new `order_id`');
     });
 
-    it('branches on method === card then else, and says why', () => {
+    it('branches on card, then PayPal, then else, and says why', () => {
       expect(card()).toContain("if (event.data.payment.method === 'card')");
+      expect(card()).toContain("} else if (event.data.payment.method === 'paypal')");
       expect(card()).toMatch(/no `method` key/);
+      // The runtime warning for code written against 0.8.0.
+      expect(card().replace(/\s+/g, ' ')).toMatch(/only `=== 'card'`[^.]*crypto branch[^.]*`signature` is null/);
     });
 
     it('follows the payment.refunded contract', () => {
@@ -158,7 +173,7 @@ describe('@fianto/sdk README', () => {
 
     it('gives every meaning of dispute_lost and reversed', () => {
       const text = card().replace(/\s+/g, ' ');
-      expect(text).toMatch(/`dispute_lost` \(a card dispute was lost, or a lost dispute's amount went up\)/);
+      expect(text).toMatch(/`dispute_lost` \(a card or PayPal dispute was lost, or a lost dispute's amount went up\)/);
       expect(text).toMatch(/`reversed` \(a lost dispute was won late, or a lost dispute's amount went down\)/);
     });
 
@@ -179,6 +194,18 @@ describe('@fianto/sdk README', () => {
       expect(text.replace(/\s+/g, ' ')).toContain('Changing the methods of an existing order needs a new `order_id`.');
     });
 
+    it('says payment_methods takes up to three values and which sentence the handler relays', () => {
+      const text = SDK.replace(/\s+/g, ' ');
+      expect(text).toMatch(/`payment_methods`[^.]*up to three/);
+      expect(text).toContain("'Card payment is not available for this checkout.'");
+      expect(text).toContain("'PayPal payment is not available for this checkout.'");
+      expect(text).toMatch(/`\['card', 'paypal'\]`[^.]*neither[^.]*card sentence/);
+    });
+
+    it('says a retry cannot tell card from PayPal', () => {
+      expect(SDK.replace(/\s+/g, ' ')).toMatch(/cannot tell (a )?card[^.]*from[^.]*PayPal[^.]*reuses the open session/i);
+    });
+
     it('links every Stripe fact it states to docs.stripe.com', () => {
       const text = card();
       for (const fact of ['Stripe keeps', 'holds the refund as pending', 'while the dispute is open', 'three-digit CVC']) {
@@ -187,6 +214,41 @@ describe('@fianto/sdk README', () => {
         expect(sentence.slice(0, sentence.indexOf('\n\n') === -1 ? undefined : sentence.indexOf('\n\n')), fact).toMatch(/https:\/\/docs\.stripe\.com\//);
       }
     });
+  });
+});
+
+describe('@fianto/sdk README: PayPal payments', () => {
+  const paypal = () => section(SDK, 'PayPal payments');
+
+  it('has the section, with the three-way branch and the PayPal shape', () => {
+    const text = paypal().replace(/\s+/g, ' ');
+    expect(text).toContain("method === 'paypal'");
+    expect(text).toMatch(/`signature`[^.]*null/);
+    expect(text).toContain('fian_ppd_');
+    expect(text).toContain('paypal_account');
+    expect(text).toContain("sampleEvent('order.paid', { method: 'paypal' })");
+  });
+
+  it('never claims what the PayPal facts forbid', () => {
+    const text = paypal().replace(/\s+/g, ' ');
+    for (const claim of [/pay later/i, /venmo/i, /\bfinal\b/i, /withdraw/i, /My subscriptions/]) expect(text).not.toMatch(claim);
+  });
+});
+
+// The PayPal changeset is consumed by `changeset version`: these checks guard it only while it exists.
+describe.skipIf(!existsSync(join(ROOT, '.changeset/paypal-payments.md')))('the PayPal changeset', () => {
+  const changeset = () => read('.changeset/paypal-payments.md');
+
+  it('bumps @fianto/sdk minor (the fixed group bumps every package with it)', () => {
+    expect(changeset()).toMatch(/^---\n"@fianto\/sdk": minor\n---\n/);
+  });
+
+  it('names the new types, the new error code, and the runtime warning', () => {
+    const text = changeset().replace(/\s+/g, ' ');
+    for (const name of ['`PaypalPayment`', '`PaypalSubscription`', '`SubscriptionPaypalAccount`']) expect(text).toContain(name);
+    expect(text).toContain('New error codes in `ErrorCode`, already answered by the API: `gateway_not_found`');
+    expect(text).toContain('Breaking at the type level (why minor)');
+    expect(text).toMatch(/crypto branch[^.]*`signature` is null/);
   });
 });
 

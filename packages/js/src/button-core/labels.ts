@@ -73,7 +73,7 @@ const ERROR_KEYS: Readonly<Record<string, StatusTextKey>> = {
   price_ended: 'unavailable',
   product_ended: 'unavailable',
   subscriptions_paused: 'unavailable',
-  // A card-only checkout no card gateway can offer: retrying with the same params never helps.
+  // A checkout without crypto that no card or PayPal can serve: retrying with the same params never helps.
   payment_method_unavailable: 'unavailable',
 };
 

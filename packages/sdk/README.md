@@ -1,9 +1,10 @@
 # @fianto/sdk
 
 The server-side SDK for [fianto](https://fianto.xyz): a typed API client, Standard Webhooks
-verification, and framework-agnostic route handlers for Solana USDC payments, and card payments
-through the merchant's own Stripe account (hosted checkout, one-time payments, subscriptions; see
-[Card payments](#card-payments)).
+verification, and framework-agnostic route handlers for Solana USDC payments, card payments
+through the merchant's own Stripe account, and PayPal payments through the merchant's own PayPal
+account (hosted checkout, one-time payments, subscriptions; see [Card payments](#card-payments) and
+[PayPal payments](#paypal-payments)).
 
 ```bash
 pnpm add @fianto/sdk
@@ -28,7 +29,7 @@ export async function createCheckoutSession(): Promise<Response | undefined> {
     mode: 'payment',
     order_id: 'order_1001', // your own id — stable per order: reuse it for the same cart/order,
     // change it only when the terms change (e.g. include a cart version)
-    amount: '10.00', // decimal USD price (USDC 1:1 for crypto, USD for card)
+    amount: '10.00', // decimal USD price (USDC 1:1 for crypto, USD for card or PayPal)
     description: 'Order order_1001', // required alongside amount — omit only with price_id
     success_url: 'https://shop.example/thank-you',
     cancel_url: 'https://shop.example/cart',
@@ -318,16 +319,18 @@ over `instanceof` for anything that decides behaviour.
 Every `APIError` carries `requestId` (from the body's `request_id`, falling back to the
 `X-Request-Id` response header) — include it when contacting support.
 
-`checkoutSessions.create` takes an optional `payment_methods` (`'crypto'`, `'card'`, or both;
-absent = every method the merchant has enabled). `['card']` that no card gateway can offer
-throws `422 payment_method_unavailable` with `err.method === 'card'`; an empty list
-(`payment_methods: []`) type-checks but the API answers `400 validation_failed`. See
-[Card payments](#card-payments) for when a card can be offered.
+`checkoutSessions.create` takes an optional `payment_methods` with up to three values:
+`'crypto'`, `'card'` and `'paypal'` (absent = every method the merchant has enabled). A list
+without `'crypto'` that no card or PayPal can serve throws `422 payment_method_unavailable`, with
+`err.method` `'paypal'` when the list asked for PayPal but not card, and `'card'` otherwise. An empty
+list (`payment_methods: []`) type-checks but the API answers `400 validation_failed`. See
+[Card payments](#card-payments) and [PayPal payments](#paypal-payments) for when each can be
+offered.
 
 ## Amounts
 
 The API takes amounts as decimal strings (`"12.5"`) and returns them as base-unit integer
-strings (`"12500000"`): 6 decimals, for USDC (crypto) and US dollars (card) alike. A payload's
+strings (`"12500000"`): 6 decimals, for USDC (crypto) and US dollars (card and PayPal) alike. A payload's
 `currency` says which: `"USDC"` or `"USD"`. `usdc`, `usd` and `money` work in strings and
 `bigint` only — **never use floats for money.**
 
@@ -593,14 +596,18 @@ import { sampleEvent } from '@fianto/sdk/webhooks';
 
 const card = sampleEvent('order.paid', { method: 'card' });
 // card.data: currency 'USD', fees '0', payment { gateway: 'stripe', method: 'card', signature: null }
+const paypal = sampleEvent('order.paid', { method: 'paypal' });
+// paypal.data: currency 'USD', fees '0', payment { gateway: 'paypal', method: 'paypal', signature: null }
 const crypto = sampleEvent('order.paid'); // the default: crypto
-const dispute = sampleEvent('payment.disputed'); // card: only a card payment can be disputed
+const dispute = sampleEvent('payment.disputed'); // card by default; a dispute can also be PayPal
 ```
 
 `method: 'card'` builds the card form of a session, order, payment or subscription event: US
-dollars, no Fianto fee (fees `'0'`), no signature, no wallet, a Visa ending 4242. A type with no such form refuses it
-(a type error, and a `FiantoError` at runtime): `order.expired` (an expired order was never paid),
-`payment.disputed` by crypto, the invoice events and `test.event`.
+dollars, no Fianto fee (fees `'0'`), no signature, no wallet, a Visa ending 4242. `method: 'paypal'`
+builds the PayPal form: US dollars, fees `'0'`, no signature, no wallet and no card; its refund id
+is a UUID and its dispute id starts `fian_ppd_`. A type with no such form refuses it (a type error,
+and a `FiantoError` at runtime): `order.expired` by card or PayPal (an expired order was never
+paid), `payment.disputed` by crypto, the invoice events and `test.event`.
 
 ## Checkout route
 
@@ -621,7 +628,7 @@ export const POST = createCheckoutHandler({
     return {
       mode: 'payment',
       order_id: cart.orderId,
-      amount: cart.total, // decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card)
+      amount: cart.total, // decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card or PayPal)
       description: cart.description, // required alongside amount — omit both with price_id instead
       success_url: 'https://shop.example/thank-you',
       cancel_url: 'https://shop.example/cart',
@@ -652,14 +659,16 @@ Hono: the `Context`, Next.js: the route context) — see each adapter's README.
   request-URL default. **This guard is CSRF protection, not abuse protection** — see below.
 - Forces `ui_mode: 'popup'` regardless of what `createSession` returns.
 - If the order already has an OPEN, unexpired session for exactly the same terms (`mode`,
-  `amount`/`price_id`, and whether `payment_methods` is card-only), the create call answers `url: null` and the handler reissues that
+  `amount`/`price_id`, and whether `payment_methods` leaves crypto out), the create call answers `url: null` and the handler reissues that
   session's link. If the terms differ, it answers `409 { error: { code:
   'order_session_mismatch', ... } }` and leaves the open session untouched — it never cancels and
   recreates one, because a transaction the payer already built for the old session can still
   settle after a cancel. Use a new `order_id` for changed terms (e.g. include a cart version), or
   cancel the open session yourself first. The open session does not echo `payment_methods`:
-  only a switch to or from `['card']` is caught; `['crypto']` versus `['crypto', 'card']` is
-  not, so use a new `order_id` for that change too. An open session for a `price_id` that has since
+  only a switch between a list with crypto and a list without it is caught. `['crypto']` versus
+  `['crypto', 'card']` is not, and neither is `['card']` versus `['paypal']`: on a retry the
+  handler cannot tell card from PayPal, so it reuses the open session. Use a new `order_id` for
+  those changes too. An open session for a `price_id` that has since
   ended is not reopened either: the handler answers `422 { error: { code: 'price_ended', ... } }`
   (the `OpenSessionPriceEndedError` passed to `onError`, code `open_session_price_ended`, names the
   session and the price).
@@ -672,6 +681,9 @@ Hono: the `Context`, Next.js: the route context) — see each adapter's README.
   `{ error: { code, message } }` with the upstream status for an allowlisted set of codes the
   payer can act on — a session that may already have a payment in flight answers `409 { error:
   { code: 'payment_in_progress', ... } }`; a used subscription `order_id` answers `409 order_id_in_use`;
+  a create refused with `422 payment_method_unavailable` answers `'Card payment is not available for
+  this checkout.'`, or `'PayPal payment is not available for this checkout.'` when the error's
+  `method` is `'paypal'`;
   the API's own rate limit answers `429 { error: { code: 'rate_limited', ... } }` with a
   `retry-after` header passed through (a `429 plan_limit_reached` is a per-day cap, relayed but
   never retried); a busy or paused fianto answers `503` with `checkout_busy`, `service_busy` or
@@ -710,10 +722,12 @@ Stripe account. The merchant pays nothing to Fianto on a card payment: its `fee_
 `network_fee_amount` read `"0"` and `total_amount` equals `amount`. Stripe charges its own fees in
 the merchant's Stripe account.
 
-### One create call for both rails
+### One create call for every rail
 
-`payment_methods` is optional. Leave it out to offer every method the merchant has enabled; pass
-`['card']` for card only, or `['crypto']` for crypto only.
+`payment_methods` is optional and takes up to three values: `'crypto'`, `'card'` and `'paypal'`.
+Leave it out to offer every method the merchant has enabled. Pass `['card']` for card only,
+`['paypal']` for PayPal only, `['card', 'paypal']` for both without crypto, or `['crypto']` for
+crypto only.
 
 ```ts
 import { Fianto, isFiantoError } from '@fianto/sdk';
@@ -722,7 +736,7 @@ const fianto = new Fianto();
 
 const terms = {
   mode: 'payment',
-  amount: '10.00', // decimal USD price (USDC 1:1 for crypto, USD for card)
+  amount: '10.00', // decimal USD price (USDC 1:1 for crypto, USD for card or PayPal)
   description: 'Order order_1001',
   success_url: 'https://shop.example/thank-you',
   cancel_url: 'https://shop.example/cart',
@@ -748,24 +762,31 @@ try {
   dashboard separately from card payments; until they do, a subscription is paid in crypto.
 - **Otherwise,** `['card']` throws at create: `isFiantoError(err, 'payment_method_unavailable')`,
   with `err.method === 'card'`. A refused create makes nothing (no order, no session), so retry
-  the same `order_id` with `['crypto']`, as the snippet does. `['crypto', 'card']` (or no
-  `payment_methods`) is never refused for card: the checkout page then offers crypto only.
+  the same `order_id` with `['crypto']`, as the snippet does. A list with `'crypto'` (or no
+  `payment_methods`) is never refused: the checkout page then offers what it can, crypto at least.
+  A list without crypto is refused only when no method in it can be offered. `err.method` is
+  `'paypal'` when the list asked for PayPal but not card, and `'card'` otherwise.
+- **What the browser sees.** The checkout handler relays this error as `'Card payment is not
+  available for this checkout.'`, or as `'PayPal payment is not available for this checkout.'`
+  when `err.method` is `'paypal'`. `['card', 'paypal']` with neither available relays the card sentence.
 - **Stripe's own minimum can be higher.** "The minimum amount you can charge depends on the payout
   bank account settlement currency", so a $0.50 card charge can be refused for a merchant who
   settles in another currency; fianto checks only the 50 cents
   (https://docs.stripe.com/currencies.md#minimum-and-maximum-charge-amounts).
-- **A card session reads `currency: "USD"`** when it is card-only or a card paid it, with fees
-  `"0"`. Otherwise it reads `"USDC"`. Show amounts with `money.format(amount, currency)`.
+- **A session reads `currency: "USD"`** when it leaves crypto out (card, PayPal or both) or a card
+  or PayPal paid it, with fees `"0"`. Otherwise it reads `"USDC"`. Show amounts with `money.format(amount, currency)`.
 - **Changing the methods of an existing order needs a new `order_id`.** The checkout handler catches a
-  switch to or from `['card']` (`409 order_session_mismatch`, `fields: ['payment_methods']`), but an
-  open session does not echo its `payment_methods`, so `['crypto']` and `['crypto', 'card']` cannot
-  be told apart: use a new `order_id` (see [Checkout route](#checkout-route)).
+  switch between a list with crypto and a list without it (`409 order_session_mismatch`,
+  `fields: ['payment_methods']`). But an open session does not echo its `payment_methods`, so
+  `['crypto']` and `['crypto', 'card']` cannot be told apart. On a retry the handler cannot tell
+  card from PayPal either: it reuses the open session. Use a new `order_id` (see
+  [Checkout route](#checkout-route)).
 
-### One webhook handler for both rails
+### One webhook handler for every rail
 
-`order.paid` fires for both. Its `payment` says how it was paid: `gateway` `'solana'` or
-`'stripe'`, `method` `'crypto'` or `'card'`. A card payment has no chain transaction, so its
-`signature` is null.
+`order.paid` fires for every rail. Its `payment` says how it was paid: `gateway` `'solana'`,
+`'stripe'` or `'paypal'`, and `method` `'crypto'`, `'card'` or `'paypal'`. A card or PayPal payment
+has no chain transaction, so its `signature` is null.
 
 ```ts
 import { money } from '@fianto/sdk';
@@ -779,6 +800,8 @@ export const POST = createWebhookHandler({
     const { order_id, total_amount, currency } = event.data;
     if (event.data.payment.method === 'card') {
       await fulfil(order_id, `${money.format(total_amount, currency)} by card`);
+    } else if (event.data.payment.method === 'paypal') {
+      await fulfil(order_id, `${money.format(total_amount, currency)} by PayPal`);
     } else {
       // Crypto. An event stored before card payments has no `method` key at all, so this
       // `else` is the crypto branch: never compare `method` with 'crypto' instead.
@@ -788,10 +811,15 @@ export const POST = createWebhookHandler({
 });
 ```
 
-Branch as `method === 'card'`, then `else`, everywhere (orders, sessions, subscriptions,
-`fianto.events`): events created before card payments have no `method` key, and they are crypto.
-The types follow this: after `method === 'card'` the `signature` is `null`, and in the `else` of a
-paid payment it is a `string`.
+Branch as `method === 'card'`, then `method === 'paypal'`, then `else`, everywhere (orders,
+sessions, subscriptions, `fianto.events`): events created before card payments have no `method`
+key, and they are crypto. The types follow this: after `method === 'card'` or
+`method === 'paypal'` the `signature` is `null`, and in the final `else` of a paid payment it is a
+`string`.
+
+**If your code was written for 0.8.0, check it now.** Code that checks only `=== 'card'` and
+treats everything else as crypto will put PayPal payments in the crypto branch, where `signature`
+is null. Add the `=== 'paypal'` branch before the `else`.
 
 On the v1 API, `Payment`, `Order['payment']`, `CheckoutSession['payment']` and `Subscription` are
 unions on `method` too:
@@ -805,6 +833,8 @@ const fianto = new Fianto();
 const payment = await fianto.payments.retrieve(paymentId);
 if (payment.method === 'card') {
   console.log(payment.card?.brand, payment.card?.last4); // either half can be null
+} else if (payment.method === 'paypal') {
+  console.log(payment.customer.email); // no card, no signature
 } else {
   console.log(payment.signature); // the Solana signature
 }
@@ -817,12 +847,12 @@ gateway: 'stripe' }`.
 
 ### Refunds
 
-`payment.refunded` fires for both rails, whenever a payment's `refunded_amount` moves, and only
+`payment.refunded` fires for every rail, whenever a payment's `refunded_amount` moves, and only
 then. Its `refund.status` says which way it moved, by `refund.applied_amount` (always more than
 0):
 
-- `succeeded` (a refund) and `dispute_lost` (a card dispute was lost, or a lost dispute's amount
-  went up) move it up;
+- `succeeded` (a refund) and `dispute_lost` (a card or PayPal dispute was lost, or a lost dispute's
+  amount went up) move it up;
 - `failed` (a refund that had succeeded failed later) and `reversed` (a lost dispute was won late,
   or a lost dispute's amount went down) move it down.
 
@@ -892,6 +922,7 @@ A cardholder can dispute a card payment. `payment.disputed` (`onPaymentDisputed`
 payment and `dispute: { id, status, amount, due_by }`, and fires when a dispute opens and each
 time its `status` changes: `needs_response`, `under_review`, `won`, `lost`, `accepted` (the
 merchant accepted it, so it counts as lost) or `closed`. Disputes are answered in the dashboard.
+A PayPal payment can be disputed too: see [PayPal payments](#paypal-payments).
 
 A lost dispute raises `refunded_amount` (`payment.refunded`, `dispute_lost`), and a late win lowers
 it again (`reversed`). No refund can be made while the dispute is open: "You can't issue a refund
@@ -907,7 +938,8 @@ Its `method` is `'card'`, `currency` `"USD"`, fees `"0"`, `plan_id` null, `custo
 and `card` is the saved card (`{ brand, last4 }`, either half nullable). Its charge's
 `payment.signature` is null. A failed charge's `failure.reason` can also be `CARD_DECLINED`,
 `CARD_EXPIRED`, `CARD_UNUSABLE`, `AUTHENTICATION_REQUIRED`, `GATEWAY_ERROR` or
-`GATEWAY_UNAVAILABLE`. Branch on `data.method === 'card'`, then `else`, as above.
+`GATEWAY_UNAVAILABLE`. Branch on `data.method === 'card'`, then `data.method === 'paypal'`, then
+`else`, as above.
 
 ### Test mode
 
@@ -924,9 +956,115 @@ of an event.
 
 ### What is not in the API
 
-Refunds, disputes, Stripe balances and payouts are dashboard only: the v1 API has no route for
+Refunds, disputes, and Stripe balances and payouts are dashboard only: the v1 API has no route for
 them. Your server reads their effect through `payment.refunded`, `payment.disputed` and each
 payment's `refunded_amount` / `refund_status`.
+
+## PayPal payments
+
+A payer can also pay with PayPal, when the merchant has connected their own PayPal account and
+turned PayPal on in the dashboard. The money goes to the merchant's PayPal account. The merchant
+pays nothing to Fianto on a PayPal payment: its `fee_amount` and `network_fee_amount` read `"0"`
+and `total_amount` equals `amount`. Amounts are US dollars, in the same 6-decimal base units as
+card.
+
+### Create a PayPal checkout
+
+Add `'paypal'` to `payment_methods`, or leave the list out to offer every method the merchant has
+enabled. PayPal is offered when the amount is whole cents and the merchant's PayPal connection is
+active with PayPal payments on. A subscription session also needs the merchant's PayPal
+subscriptions switched on in the dashboard.
+
+```ts
+import { Fianto, isFiantoError } from '@fianto/sdk';
+
+const fianto = new Fianto();
+
+const terms = {
+  mode: 'payment',
+  amount: '10.00', // decimal USD price (USDC 1:1 for crypto, USD for card or PayPal)
+  description: 'Order order_2001',
+  success_url: 'https://shop.example/thank-you',
+  cancel_url: 'https://shop.example/cart',
+} as const;
+
+try {
+  await fianto.checkoutSessions.create({ ...terms, order_id: 'order_2001', payment_methods: ['card', 'paypal'] });
+} catch (err) {
+  if (isFiantoError(err, 'payment_method_unavailable')) {
+    // Neither card nor PayPal can be offered (err.method is 'card' here, since card was asked for).
+    // The refused create made nothing, so the same order_id is a fresh create.
+    await fianto.checkoutSessions.create({ ...terms, order_id: 'order_2001', payment_methods: ['crypto'] });
+  } else {
+    throw err;
+  }
+}
+```
+
+- `['paypal']` that cannot be offered throws `payment_method_unavailable` with
+  `err.method === 'paypal'`. The checkout handler relays it as `'PayPal payment is not available
+  for this checkout.'`.
+- A session without crypto reads `currency: "USD"`, the same as a card-only one. On a retry the
+  checkout handler cannot tell a card-only session from a PayPal-only one: it reuses the open
+  session. Use a new `order_id` when you change the methods.
+
+### The PayPal payment
+
+A PayPal payment has `method: 'paypal'` and `gateway: 'paypal'`. It has no chain transaction and no
+card: `signature`, `slot`, `block_time` and `card` are null, `currency` is `"USD"` and
+`customer.wallet` is null. Its type is `PaypalPayment`, one member of `Payment`.
+
+Branch on `method === 'card'`, then `method === 'paypal'`, then `else` (crypto), as in
+[Card payments](#one-webhook-handler-for-every-rail). Code that checks only `=== 'card'` and treats
+everything else as crypto will put PayPal payments in the crypto branch, where `signature` is null.
+
+A PayPal charge on an already-paid order is refunded in full automatically:
+`order.duplicate_payment` then carries `duplicate: { signature: null, amount, gateway: 'paypal' }`.
+
+### PayPal refunds and disputes
+
+Refunds are made in the dashboard. A refund the merchant makes in their own PayPal account is
+picked up too. Either way `payment.refunded` fires with `refund.gateway: 'paypal'`, and a PayPal
+refund's `refund.id` is a UUID, not a `fian_ref_` id. Follow the figure with `refundDelta` exactly
+as for a card (see [Refunds](#refunds)). A refund made in PayPal while a lost dispute already
+covers the payment is published as `dispute_lost`, with its own refund id.
+
+A buyer can open a dispute in PayPal. `payment.disputed` then carries the PayPal payment and its
+dispute, with `dispute.id` starting `fian_ppd_` (a card dispute's starts `fian_dsp_`). The status
+words are the same as a card dispute's, and `due_by` is null when PayPal gives no deadline. A lost
+dispute raises `refunded_amount` (`dispute_lost`), and a late win lowers it again (`reversed`).
+Disputes are answered in the dashboard.
+
+### PayPal subscriptions
+
+A PayPal subscription sends the same `subscription.*` events. Its `method` is `'paypal'`,
+`currency` `"USD"`, fees `"0"`, `plan_id` null, `customer.wallet` null and `card` null. A failed
+charge's `failure.reason` uses the card values (for example `CARD_DECLINED`). On the v1 API it is a
+`PaypalSubscription`: `paypal_account` is the PayPal account it is charged on (`{ email, saved_at,
+consent }`, type `SubscriptionPaypalAccount`), or null when none is recorded. Events do not carry
+`paypal_account`.
+
+```ts
+import { Fianto } from '@fianto/sdk';
+
+declare const subscriptionId: string;
+const fianto = new Fianto();
+
+const subscription = await fianto.subscriptions.retrieve(subscriptionId);
+if (subscription.method === 'paypal') {
+  console.log(subscription.paypal_account?.email ?? 'no PayPal account recorded');
+}
+```
+
+### PayPal in test mode
+
+On the devnet sandbox (a `fian_sk_test_…` key), PayPal payments use the PayPal sandbox, with the
+merchant's sandbox keys connected on the devnet dashboard. To try a handler without a payment, use
+`sampleEvent('order.paid', { method: 'paypal' })` (see [Testing](#testing)) or
+`fianto trigger order.paid --forward-to <url> --method paypal` (see `@fianto/cli`).
+
+PayPal refunds, disputes and balances are dashboard only, as for card: the v1 API has no route for
+them.
 
 ## Security
 

@@ -180,9 +180,9 @@ const price = (patch: Record<string, unknown> = {}) => ({
   id: 'fian_price_pro', object: 'price', amount: '20000000', currency: 'USDC', interval: 'MONTH', type: 'RECURRING', status: 'ACTIVE', ...patch,
 });
 
-// An OPEN session reads currency "USD" exactly when it was created card-only (one a card paid is
-// already COMPLETED), while its price stays "USDC": the same dollar, in the same base units.
-// So "USD" is the session's card-only flag, compared against the params' own payment_methods.
+// An OPEN session reads currency "USD" exactly when it was created without crypto (one a card or
+// PayPal paid is already COMPLETED), while its price stays "USDC": the same dollar, in the same base
+// units. So "USD" is the session's crypto-less flag, compared against the params' own payment_methods.
 it.each([
   ['card-only', 'USD', 'USDC', ['card'] as const],
   ['default', 'USDC', 'USD', undefined],

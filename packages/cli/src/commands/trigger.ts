@@ -20,7 +20,7 @@ export interface TriggerOptions {
   allowRemote?: boolean;
   /** Network stamped on the local sample (the resolved `--network`/`FIANTO_NETWORK`); default mainnet. */
   network?: Network;
-  /** `--method`: which rail the local sample is for (`card` or `crypto`); default the type's own. */
+  /** `--method`: which rail the local sample is for (`crypto`, `card` or `paypal`); default the type's own. */
   method?: SampleMethod<WebhookEventType>;
 }
 
@@ -29,7 +29,8 @@ export interface TriggerOptions {
  * application's registered webhook endpoint (shares the dashboard's 10/hour budget).
  * Any known type with `--forward-to`: signs a local, realistic sample and POSTs it there —
  * fianto never sends a business-event sample itself (spec §8's safety split). `--method card`
- * makes it the card form (see `sampleEvent`); a type with no such form is a usage error.
+ * or `--method paypal` makes it the card or PayPal form (see `sampleEvent`); a type with no such
+ * form is a usage error.
  *
  * `getClient` is called only on the `test.event`-via-API path: a `--forward-to` run makes no
  * API request at all, so it must not require `FIANTO_APP_ID`/`FIANTO_APP_SECRET`/`FIANTO_BASE_URL`
@@ -51,7 +52,7 @@ export async function trigger(
   }
 
   // Built first, before any request: a --method the type has no sample for (test.event, an
-  // invoice event, order.expired by card, payment.disputed by crypto) is a usage error on every
+  // invoice event, order.expired by card or PayPal, payment.disputed by crypto) is a usage error on every
   // path, the API one included.
   let event: ReturnType<typeof sampleEvent>;
   try {
@@ -87,7 +88,7 @@ export async function trigger(
     // fetch turns any redirect response into an opaque one (status 0) instead of following it,
     // which `!response.ok` below already treats as a failure.
     const response = await deps.fetch(options.forwardTo, { method: 'POST', headers, body, redirect: 'manual' });
-    deps.output.out(`→ ${response.status} ${type} (local ${isCardSample(event) ? 'card ' : ''}sample)`);
+    deps.output.out(`→ ${response.status} ${type} (local ${RAIL_WORD[sampleRail(event, options.method)]}sample)`);
     if (!response.ok) {
       throw new Error(`${options.forwardTo} answered ${response.status} to the local sample.`);
     }
@@ -103,14 +104,17 @@ export async function trigger(
   throw new UsageError(`Only test.event can be sent by fianto. Pass --forward-to <url> to send a local ${type} sample.`);
 }
 
+/** The word the status line puts before "sample" for each rail. */
+const RAIL_WORD = { crypto: '', card: 'card ', paypal: 'PayPal ' } as const;
+
 /**
- * Whether the built sample is the card form, read from the event itself (not the flag), so a
- * default card sample (`payment.disputed`) says so too: the payment's, or a subscription's,
- * `method`, or a session's USD `currency`.
+ * The rail of the built sample. `--method` says it when given. Without it, it is read from the
+ * event, so a default card sample (`payment.disputed`) says card too: the payment's, or a
+ * subscription's, `method`.
  */
-function isCardSample(event: { data: unknown }): boolean {
-  const data = event.data as { object?: unknown; currency?: unknown; method?: unknown; payment?: { method?: unknown } } | null;
-  // An unpaid card-only session has an all-null payment; its USD currency is what says card.
-  if (data?.object === 'checkout_session' && data.currency === 'USD') return true;
-  return data?.method === 'card' || data?.payment?.method === 'card';
+function sampleRail(event: { data: unknown }, method: TriggerOptions['method']): keyof typeof RAIL_WORD {
+  if (method !== undefined) return method;
+  const data = event.data as { method?: unknown; payment?: { method?: unknown } } | null;
+  const read = data?.method ?? data?.payment?.method;
+  return read === 'card' || read === 'paypal' ? read : 'crypto';
 }

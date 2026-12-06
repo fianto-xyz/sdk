@@ -43,7 +43,7 @@ app.post(
       return {
         mode: 'payment',
         order_id: cart.orderId,
-        amount: cart.total, // decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card)
+        amount: cart.total, // decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card or PayPal)
         description: cart.description, // required alongside amount
         success_url: 'https://shop.example/thank-you',
         cancel_url: 'https://shop.example/cart',
@@ -117,7 +117,7 @@ app.post('/api/checkout', (c) =>
       return {
         mode: 'payment',
         order_id: cart.orderId,
-        amount: cart.total, // decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card)
+        amount: cart.total, // decimal USD price, e.g. "10.00" (USDC 1:1 for crypto, USD for card or PayPal)
         description: cart.description, // required alongside amount
         success_url: 'https://shop.example/thank-you',
         cancel_url: 'https://shop.example/cart',
