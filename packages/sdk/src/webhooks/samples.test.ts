@@ -180,9 +180,14 @@ it('builds PayPal samples', () => {
     expect(sub.payment.signature, type).toBeNull();
   }
   expect(sampleEvent('subscription.renewed', { method: 'paypal' }).data.period).toMatchObject({ amount_due: '25000000', fee_due: '0', network_fee_due: '0' });
-  // PayPal renewals reuse the card failure reasons.
   expect(sampleEvent('subscription.payment_failed', { method: 'paypal' }).data.failure?.reason).toBe('CARD_DECLINED');
-  expect(sampleEvent('subscription.past_due', { method: 'paypal' }).data.failure?.reason).toBe('CARD_DECLINED');
+  // PayPal runs the retries of a PayPal subscription: its past_due names no Fianto failure.
+  expect(sampleEvent('subscription.past_due', { method: 'paypal' }).data.failure).toBeUndefined();
+  expect(sampleEvent('subscription.past_due', { method: 'card' }).data.failure?.reason).toBe('CARD_DECLINED');
+  // PayPal's own subscription id is on a PayPal subscription only.
+  expect(sampleEvent('subscription.created', { method: 'paypal' }).data.paypal_subscription_id).toBe('I-SAMPLE0000000');
+  expect('paypal_subscription_id' in sampleEvent('subscription.created', { method: 'card' }).data).toBe(false);
+  expect('paypal_subscription_id' in sampleEvent('subscription.created').data).toBe(false);
 });
 
 it('builds a payment.disputed sample by card by default, since only a card or PayPal payment is disputed', () => {

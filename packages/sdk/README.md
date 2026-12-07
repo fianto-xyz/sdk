@@ -1039,12 +1039,23 @@ Disputes are answered in the dashboard.
 
 ### PayPal subscriptions
 
+PayPal runs the billing of a PayPal subscription: the payer approves a subscription in PayPal,
+and PayPal makes every charge in the merchant's PayPal account, each period. Fianto records what
+PayPal does. No PayPal account is saved with Fianto.
+
 A PayPal subscription sends the same `subscription.*` events. Its `method` is `'paypal'`,
-`currency` `"USD"`, fees `"0"`, `plan_id` null, `customer.wallet` null and `card` null. A failed
-charge's `failure.reason` uses the card values (for example `CARD_DECLINED`). On the v1 API it is a
-`PaypalSubscription`: `paypal_account` is the PayPal account it is charged on (`{ email, saved_at,
-consent }`, type `SubscriptionPaypalAccount`), or null when none is recorded. Events do not carry
-`paypal_account`.
+`currency` `"USD"`, fees `"0"`, `plan_id` null, `customer.wallet` null and `card` null.
+`subscription.created` fires once PayPal's first payment has completed, and `subscription.renewed`
+for each later PayPal payment. PayPal retries a failed payment itself, so a PayPal subscription
+never sends `subscription.payment_failed`: when a PayPal payment fails, `subscription.past_due`
+fires with no `failure`, and `subscription.ended` follows if PayPal still cannot collect it.
+
+On the v1 API it is a `PaypalSubscription`: `paypal_account` is the payer's PayPal account
+(`{ email, saved_at, consent }`, type `SubscriptionPaypalAccount`), or null when none is recorded,
+and `paypal_subscription_id` is PayPal's own id of the subscription (`I-…`), the one the merchant
+sees in their PayPal account. `paypal_subscription_id` is absent on crypto and card subscriptions,
+and on a PayPal subscription made before December 2026. Events carry `paypal_subscription_id` too,
+but not `paypal_account`.
 
 ```ts
 import { Fianto } from '@fianto/sdk';
@@ -1055,6 +1066,7 @@ const fianto = new Fianto();
 const subscription = await fianto.subscriptions.retrieve(subscriptionId);
 if (subscription.method === 'paypal') {
   console.log(subscription.paypal_account?.email ?? 'no PayPal account recorded');
+  console.log(subscription.paypal_subscription_id ?? 'no PayPal subscription id');
 }
 ```
 

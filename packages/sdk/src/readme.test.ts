@@ -254,6 +254,22 @@ describe('@fianto/sdk README: PayPal payments', () => {
     for (const text of [events, generated]) expect(text).not.toMatch(/a PayPal one \(`gateway: 'paypal'`\)[^.]*refunds it in full/);
   });
 
+  it('says PayPal runs the billing of a PayPal subscription, with no saved PayPal account', () => {
+    const text = paypal().replace(/\s+/g, ' ');
+    expect(text).toContain('PayPal runs the billing of a PayPal subscription');
+    expect(text).toContain('No PayPal account is saved with Fianto.');
+    expect(text).not.toMatch(/saves? (their|the|a) PayPal account|Fianto charges/i);
+  });
+
+  it('says how a PayPal failure reads, and where paypal_subscription_id is', () => {
+    const text = paypal().replace(/\s+/g, ' ');
+    expect(text).toContain('never sends `subscription.payment_failed`');
+    expect(text).toContain('`subscription.past_due` fires with no `failure`');
+    expect(text).not.toContain('uses the card values');
+    expect(text).toContain("`paypal_subscription_id` is PayPal's own id of the subscription (`I-…`)");
+    expect(text).toContain('absent on crypto and card subscriptions, and on a PayPal subscription made before December 2026');
+  });
+
   it('never claims what the PayPal facts forbid', () => {
     const text = paypal().replace(/\s+/g, ' ');
     for (const claim of [/pay later/i, /venmo/i, /\bfinal\b/i, /withdraw/i, /My subscriptions/]) expect(text).not.toMatch(claim);

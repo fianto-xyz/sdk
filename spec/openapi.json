@@ -1697,6 +1697,10 @@
             ],
             "description": "A PayPal subscription only (absent on crypto and card): the PayPal account it is charged on, or null when none is recorded. Additive (PayPal Plan 3 Task 5). Never a PayPal id that can charge."
           },
+          "paypal_subscription_id": {
+            "description": "A PayPal subscription run by PayPal's Subscriptions API only (absent on crypto, card and an old vault PayPal row): its PayPal subscription id (`I-...`).",
+            "type": "string"
+          },
           "period_hours": {
             "type": "number"
           },
@@ -4289,6 +4293,10 @@
               "signature"
             ],
             "type": "object"
+          },
+          "paypal_subscription_id": {
+            "description": "Present only on a PayPal subscription run by PayPal's Subscriptions API (from December 2026); absent on crypto, card and older PayPal subscriptions.",
+            "type": "string"
           },
           "period": {
             "properties": {

@@ -119,6 +119,7 @@ function subscription({ paid = true, ...patch }: SubPatch, { method }: Context):
     return {
       ...common, ...figures, list_amount: figures.amount, ...NO_DISCOUNT,
       gateway: 'paypal', method: 'paypal', card: null, plan_id: null, customer: cardCustomer,
+      paypal_subscription_id: 'I-SAMPLE0000000',
       payment: paid ? { id: PAYMENT_ID, status: 'SUCCEEDED', signature: null } : unpaid,
       ...patch,
     };
@@ -273,7 +274,9 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
   'subscription.created': (c) => subscription({ period: paid(0, AT, NEXT, c) }, c),
   'subscription.renewed': (c) =>
     subscription({ current_period_index: 1, current_period_start: NEXT, current_period_end: LAST, period: paid(1, NEXT, LAST, c) }, c),
-  'subscription.past_due': (c) => subscription({ status: 'PAST_DUE', paid: false, failure: failure(c) }, c),
+  // PayPal retries a failed PayPal payment itself, so a PayPal past_due names no Fianto failure.
+  'subscription.past_due': (c) =>
+    subscription({ status: 'PAST_DUE', paid: false, ...(c.method === 'paypal' ? {} : { failure: failure(c) }) }, c),
   'subscription.payment_failed': (c) => subscription({ paid: false, failure: failure(c) }, c),
   'subscription.ended': (c) => subscription({ status: 'ENDED', end_reason: 'PAYER_CANCELED', ended_at: LATER, paid: false }, c),
   'subscription.cancel_scheduled': (c) =>

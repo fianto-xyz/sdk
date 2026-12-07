@@ -130,7 +130,7 @@ export type Order = Omit<S['ApiOrderResponse'], 'payment'> & { payment: OrderPay
 
 type SubscriptionCommon = Omit<
   S['ApiSubscriptionResponse'],
-  'gateway' | 'method' | 'card' | 'currency' | 'customer' | 'paypal_account'
+  'gateway' | 'method' | 'card' | 'currency' | 'customer' | 'paypal_account' | 'paypal_subscription_id'
 >;
 type SubscriptionCustomer = S['ApiSubscriptionResponse']['customer'];
 
@@ -143,6 +143,8 @@ export type CryptoSubscription = SubscriptionCommon & {
   customer: SubscriptionCustomer & { wallet: string };
   /** Absent: only a PayPal subscription has a PayPal account. */
   paypal_account?: never;
+  /** Absent: only a PayPal subscription has a PayPal subscription id. */
+  paypal_subscription_id?: never;
 };
 
 /**
@@ -157,6 +159,8 @@ export type CardSubscription = SubscriptionCommon & {
   customer: SubscriptionCustomer & { wallet: null };
   /** Absent: only a PayPal subscription has a PayPal account. */
   paypal_account?: never;
+  /** Absent: only a PayPal subscription has a PayPal subscription id. */
+  paypal_subscription_id?: never;
 };
 
 /** The PayPal account a PayPal subscription is charged on (never a PayPal id that can charge). */
@@ -164,8 +168,8 @@ export type SubscriptionPaypalAccount = NonNullable<S['ApiSubscriptionResponse']
 
 /**
  * A subscription charged through the merchant's PayPal: `currency` "USD", fees "0", `plan_id`
- * null, `customer.wallet` null and `card` null. `paypal_account` is the PayPal account it is
- * charged on, or null when none is recorded.
+ * null, `customer.wallet` null and `card` null. PayPal holds the subscription and makes every
+ * charge. `paypal_account` is the PayPal account it is charged on, or null when none is recorded.
  */
 export type PaypalSubscription = SubscriptionCommon & {
   gateway: 'paypal';
@@ -174,6 +178,11 @@ export type PaypalSubscription = SubscriptionCommon & {
   card: null;
   customer: SubscriptionCustomer & { wallet: null };
   paypal_account: SubscriptionPaypalAccount | null;
+  /**
+   * PayPal's own id of the subscription (`I-…`), as the merchant sees it in their PayPal account.
+   * Absent on a PayPal subscription made before December 2026.
+   */
+  paypal_subscription_id?: string;
 };
 
 /**

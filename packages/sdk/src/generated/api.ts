@@ -2023,6 +2023,8 @@ export interface components {
                 /** Format: date-time */
                 saved_at: string;
             } | null;
+            /** @description A PayPal subscription run by PayPal's Subscriptions API only (absent on crypto, card and an old vault PayPal row): its PayPal subscription id (`I-...`). */
+            paypal_subscription_id?: string;
             period_hours: number;
             plan_id: string | null;
             price_id: string;
@@ -2699,6 +2701,8 @@ export interface components {
                 /** @enum {string|null} */
                 status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED" | null;
             };
+            /** @description Present only on a PayPal subscription run by PayPal's Subscriptions API (from December 2026); absent on crypto, card and older PayPal subscriptions. */
+            paypal_subscription_id?: string;
             period?: {
                 amount_due: string;
                 /** Format: date-time */

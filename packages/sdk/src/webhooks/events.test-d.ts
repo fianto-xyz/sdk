@@ -134,16 +134,21 @@ export function narrowsTheSubscriptionEventByMethod(): void {
     expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
     expectTypeOf(data.card).toEqualTypeOf<PaymentCard | null>();
+    // Only a PayPal subscription has PayPal's own subscription id.
+    expectTypeOf(data.paypal_subscription_id).toEqualTypeOf<undefined>();
   } else if (data.method === 'paypal') {
     expectTypeOf(data.gateway).toEqualTypeOf<'paypal'>();
     expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
     expectTypeOf(data.card).toEqualTypeOf<null>();
+    // Absent on a PayPal subscription made before December 2026.
+    expectTypeOf(data.paypal_subscription_id).toEqualTypeOf<string | undefined>();
   } else {
     // `method` is absent on an event stored before card subscriptions: still crypto.
     expectTypeOf(data.method).toEqualTypeOf<'crypto' | undefined>();
     expectTypeOf(data.currency).toEqualTypeOf<'USDC'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<string>();
+    expectTypeOf(data.paypal_subscription_id).toEqualTypeOf<undefined>();
   }
 }
 

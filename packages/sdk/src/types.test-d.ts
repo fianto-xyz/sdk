@@ -221,8 +221,9 @@ if (subscription.method === 'card') {
   expectTypeOf(subscription.currency).toEqualTypeOf<'USD'>();
   expectTypeOf(subscription.card).toEqualTypeOf<PaymentCard | null>();
   expectTypeOf(subscription.gateway).toEqualTypeOf<'stripe'>();
-  // Only a PayPal subscription has a PayPal account.
+  // Only a PayPal subscription has a PayPal account, and PayPal's own subscription id.
   expectTypeOf(subscription.paypal_account).toEqualTypeOf<undefined>();
+  expectTypeOf(subscription.paypal_subscription_id).toEqualTypeOf<undefined>();
 }
 if (subscription.method === 'paypal') {
   expectTypeOf(subscription).toEqualTypeOf<PaypalSubscription>();
@@ -235,8 +236,13 @@ if (subscription.method === 'paypal') {
     expectTypeOf(subscription.paypal_account.email).toEqualTypeOf<string>();
     expectTypeOf(subscription.paypal_account.consent).toEqualTypeOf<{ at: string; text: string; version: string } | null>();
   }
+  // PayPal's own subscription id (`I-…`); absent on a PayPal subscription made before December 2026.
+  expectTypeOf(subscription.paypal_subscription_id).toEqualTypeOf<string | undefined>();
 }
-if (subscription.method === 'crypto') expectTypeOf(subscription.paypal_account).toEqualTypeOf<undefined>();
+if (subscription.method === 'crypto') {
+  expectTypeOf(subscription.paypal_account).toEqualTypeOf<undefined>();
+  expectTypeOf(subscription.paypal_subscription_id).toEqualTypeOf<undefined>();
+}
 expectTypeOf(subscription.customer.email).toEqualTypeOf<string | null>();
 // payment / latest_payment are not narrowed: the top-level `method` says the rail (M3).
 expectTypeOf(subscription.latest_payment).toEqualTypeOf<Subscription['latest_payment']>();
@@ -335,3 +341,7 @@ void paypalSubscriberWithWallet;
 // @ts-expect-error a card payer has no wallet
 const cardPayerWithWallet: CardPayment['customer'] = { id: null, wallet: 'W', email: null };
 void cardPayerWithWallet;
+
+// @ts-expect-error a card subscription never carries PayPal's subscription id.
+const cardWithPaypalId: Pick<CardSubscription, 'paypal_subscription_id'> = { paypal_subscription_id: 'I-1' };
+void cardWithPaypalId;

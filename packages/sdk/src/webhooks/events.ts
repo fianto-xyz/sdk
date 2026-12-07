@@ -59,7 +59,10 @@ type OrderDuplicatePaymentEvent = Omit<S['OrderDuplicatePaymentPayload'], 'payme
     | { signature: null; amount: string; gateway: 'paypal' };
 };
 
-type SubscriptionEventCommon = Omit<S['SubscriptionEventPayload'], 'gateway' | 'method' | 'card' | 'currency' | 'customer'>;
+type SubscriptionEventCommon = Omit<
+  S['SubscriptionEventPayload'],
+  'gateway' | 'method' | 'card' | 'currency' | 'customer' | 'paypal_subscription_id'
+>;
 type SubscriptionEventCustomer = S['SubscriptionEventPayload']['customer'];
 
 /**
@@ -78,6 +81,7 @@ type SubscriptionEvent =
       card?: null;
       currency: 'USDC';
       customer: SubscriptionEventCustomer & { wallet: string };
+      paypal_subscription_id?: never;
     })
   | (SubscriptionEventCommon & {
       gateway: 'stripe';
@@ -85,6 +89,7 @@ type SubscriptionEvent =
       card: PaymentCard | null;
       currency: 'USD';
       customer: SubscriptionEventCustomer & { wallet: null };
+      paypal_subscription_id?: never;
     })
   | (SubscriptionEventCommon & {
       gateway: 'paypal';
@@ -92,6 +97,8 @@ type SubscriptionEvent =
       card: null;
       currency: 'USD';
       customer: SubscriptionEventCustomer & { wallet: null };
+      /** PayPal's own id of the subscription (`I-…`); absent on one made before December 2026. */
+      paypal_subscription_id?: string;
     });
 
 /** A payment inside an event: the v1 `Payment`, without `network` (the event envelope carries it). */
