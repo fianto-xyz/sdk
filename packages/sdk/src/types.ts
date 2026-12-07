@@ -180,7 +180,7 @@ export type PaypalSubscription = SubscriptionCommon & {
   paypal_account: SubscriptionPaypalAccount | null;
   /**
    * PayPal's own id of the subscription (`I-…`), as the merchant sees it in their PayPal account.
-   * Absent on a PayPal subscription made before December 2026.
+   * Absent on an older PayPal subscription (made before PayPal ran the billing).
    */
   paypal_subscription_id?: string;
 };

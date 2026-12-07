@@ -236,7 +236,7 @@ if (subscription.method === 'paypal') {
     expectTypeOf(subscription.paypal_account.email).toEqualTypeOf<string>();
     expectTypeOf(subscription.paypal_account.consent).toEqualTypeOf<{ at: string; text: string; version: string } | null>();
   }
-  // PayPal's own subscription id (`I-…`); absent on a PayPal subscription made before December 2026.
+  // PayPal's own subscription id (`I-…`); absent on an older PayPal subscription (made before PayPal ran the billing).
   expectTypeOf(subscription.paypal_subscription_id).toEqualTypeOf<string | undefined>();
 }
 if (subscription.method === 'crypto') {

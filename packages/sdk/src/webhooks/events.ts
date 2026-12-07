@@ -97,7 +97,7 @@ type SubscriptionEvent =
       card: null;
       currency: 'USD';
       customer: SubscriptionEventCustomer & { wallet: null };
-      /** PayPal's own id of the subscription (`I-…`); absent on one made before December 2026. */
+      /** PayPal's own id of the subscription (`I-…`); absent on an older PayPal subscription (made before PayPal ran the billing). */
       paypal_subscription_id?: string;
     });
 

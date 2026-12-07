@@ -1041,7 +1041,8 @@ Disputes are answered in the dashboard.
 
 PayPal runs the billing of a PayPal subscription: the payer approves a subscription in PayPal,
 and PayPal makes every charge in the merchant's PayPal account, each period. Fianto records what
-PayPal does. No PayPal account is saved with Fianto.
+PayPal does. No PayPal account is saved with Fianto, so on such a subscription `saved_at` in
+`paypal_account` is when PayPal made the subscription active, not when an account was saved.
 
 A PayPal subscription sends the same `subscription.*` events. Its `method` is `'paypal'`,
 `currency` `"USD"`, fees `"0"`, `plan_id` null, `customer.wallet` null and `card` null.
@@ -1054,7 +1055,7 @@ On the v1 API it is a `PaypalSubscription`: `paypal_account` is the payer's PayP
 (`{ email, saved_at, consent }`, type `SubscriptionPaypalAccount`), or null when none is recorded,
 and `paypal_subscription_id` is PayPal's own id of the subscription (`I-…`), the one the merchant
 sees in their PayPal account. `paypal_subscription_id` is absent on crypto and card subscriptions,
-and on a PayPal subscription made before December 2026. Events carry `paypal_subscription_id` too,
+and on an older PayPal subscription (made before PayPal ran the billing). Events carry `paypal_subscription_id` too,
 but not `paypal_account`.
 
 ```ts

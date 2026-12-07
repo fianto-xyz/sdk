@@ -257,7 +257,8 @@ describe('@fianto/sdk README: PayPal payments', () => {
   it('says PayPal runs the billing of a PayPal subscription, with no saved PayPal account', () => {
     const text = paypal().replace(/\s+/g, ' ');
     expect(text).toContain('PayPal runs the billing of a PayPal subscription');
-    expect(text).toContain('No PayPal account is saved with Fianto.');
+    expect(text).toContain('No PayPal account is saved with Fianto, so on such a subscription `saved_at` in');
+    expect(text).toContain('`paypal_account` is when PayPal made the subscription active, not when an account was saved.');
     expect(text).not.toMatch(/saves? (their|the|a) PayPal account|Fianto charges/i);
   });
 
@@ -267,7 +268,7 @@ describe('@fianto/sdk README: PayPal payments', () => {
     expect(text).toContain('`subscription.past_due` fires with no `failure`');
     expect(text).not.toContain('uses the card values');
     expect(text).toContain("`paypal_subscription_id` is PayPal's own id of the subscription (`I-…`)");
-    expect(text).toContain('absent on crypto and card subscriptions, and on a PayPal subscription made before December 2026');
+    expect(text).toContain('absent on crypto and card subscriptions, and on an older PayPal subscription (made before PayPal ran the billing)');
   });
 
   it('never claims what the PayPal facts forbid', () => {

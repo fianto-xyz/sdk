@@ -141,7 +141,7 @@ export function narrowsTheSubscriptionEventByMethod(): void {
     expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
     expectTypeOf(data.card).toEqualTypeOf<null>();
-    // Absent on a PayPal subscription made before December 2026.
+    // Absent on an older PayPal subscription (made before PayPal ran the billing).
     expectTypeOf(data.paypal_subscription_id).toEqualTypeOf<string | undefined>();
   } else {
     // `method` is absent on an event stored before card subscriptions: still crypto.

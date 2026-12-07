@@ -277,6 +277,10 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
   // PayPal retries a failed PayPal payment itself, so a PayPal past_due names no Fianto failure.
   'subscription.past_due': (c) =>
     subscription({ status: 'PAST_DUE', paid: false, ...(c.method === 'paypal' ? {} : { failure: failure(c) }) }, c),
+  /**
+   * The PayPal sample is kept for a PayPal subscription Fianto billed itself: a subscription PayPal
+   * runs (one with `paypal_subscription_id`) no longer sends `subscription.payment_failed`.
+   */
   'subscription.payment_failed': (c) => subscription({ paid: false, failure: failure(c) }, c),
   'subscription.ended': (c) => subscription({ status: 'ENDED', end_reason: 'PAYER_CANCELED', ended_at: LATER, paid: false }, c),
   'subscription.cancel_scheduled': (c) =>
