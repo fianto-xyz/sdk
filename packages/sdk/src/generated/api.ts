@@ -2701,7 +2701,7 @@ export interface components {
                 /** @enum {string|null} */
                 status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED" | null;
             };
-            /** @description Present only on a PayPal subscription run by PayPal's Subscriptions API (from December 2026); absent on crypto, card and older PayPal subscriptions. */
+            /** @description Present only on a PayPal subscription PayPal runs (its Subscriptions API); absent on crypto, card and an older PayPal subscription (made before PayPal ran the billing). */
             paypal_subscription_id?: string;
             period?: {
                 amount_due: string;
