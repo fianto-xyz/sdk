@@ -1,5 +1,11 @@
 # @fianto/react
 
+## 0.9.1
+
+### Patch Changes
+
+- @fianto/js@0.9.1
+
 ## 0.9.0
 
 ### Patch Changes
