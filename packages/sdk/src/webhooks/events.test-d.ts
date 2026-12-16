@@ -208,7 +208,11 @@ expectTypeOf(recorded.data.external_payment_id).toEqualTypeOf<string>();
 
 declare const refundDue: WebhookEventOf<'transfer.refund_due'>;
 expectTypeOf(refundDue.data).toEqualTypeOf<TransferRefundDueEvent>();
-expectTypeOf(refundDue.data.refund_item.kind).toEqualTypeOf<'overpaid' | 'short' | 'late' | 'duplicate' | 'sol'>();
+expectTypeOf(refundDue.data.refund_item.kind).toEqualTypeOf<'overpaid' | 'short' | 'late' | 'duplicate' | 'sol' | 'relay_refund'>();
+// USDC from another network (cross-chain): optional keys, present only on such items.
+expectTypeOf(refundDue.data.refund_item.source_network).toEqualTypeOf<string | undefined>();
+expectTypeOf(refundDue.data.refund_item.source_sender).toEqualTypeOf<string | undefined>();
+expectTypeOf(refundDue.data.refund_item.refund_tx).toEqualTypeOf<string | undefined>();
 expectTypeOf(refundDue.data.refund_item.amount).toEqualTypeOf<string>();
 expectTypeOf(refundDue.data.order_id).toEqualTypeOf<string>();
 expectTypeOf(refundDue.data.payer_email).toEqualTypeOf<string | undefined>();

@@ -84,6 +84,30 @@ it('calls each new callback for its event', async () => {
   }
 });
 
+it('hands a relay_refund item from another network to onTransferRefundDue, typed, with its source fields', async () => {
+  const base = sampleEvent('transfer.refund_due');
+  const event = {
+    ...base,
+    data: {
+      ...base.data,
+      refund_item: {
+        id: 'fian_tri_relay', kind: 'relay_refund' as const, amount: '5000000', created_at: base.data.refund_item.created_at,
+        source_network: 'Base', source_sender: `0x${'ab'.repeat(20)}`, refund_tx: `0x${'cd'.repeat(32)}`,
+      },
+    },
+  };
+  const seen: string[] = [];
+  const response = await createWebhookHandler({
+    secret,
+    onTransferRefundDue: (e) => {
+      const item = e.data.refund_item;
+      if (item.kind === 'relay_refund') seen.push(`${item.source_network ?? '-'}:${item.refund_tx ?? '-'}`);
+    },
+  })(await post(event));
+  expect(response.status).toBe(200);
+  expect(seen).toEqual([`Base:0x${'cd'.repeat(32)}`]);
+});
+
 it('still passes an unknown future event to onEvent', async () => {
   const onEvent = vi.fn();
   const onPaymentRefunded = vi.fn();

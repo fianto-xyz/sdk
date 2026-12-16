@@ -2522,6 +2522,8 @@ export interface components {
                 amount: string;
                 /** @description How much `payment.refunded_amount` moved for this event, base units, always more than 0: up for `succeeded` and `dispute_lost`, down for `failed` and `reversed`. One refund can be two `succeeded` events with the same `id`, and a dispute's `reversed` need not match its `dispute_lost`: follow the figure by the signed sum of `applied_amount`, once per event id, never by pairing events by `refund.id`. */
                 applied_amount: string;
+                /** @description The credit note issued for this refund in the same change (a crypto refund of an invoice): the `id` of its `credit_note.issued` event. It is null on any other event: a payment request takes no credit note, and a card refund's note is issued after, in its own `credit_note.issued`. Absent on events created before December 2026. */
+                credit_note_id?: string | null;
                 /**
                  * @description Who moved the money, as v1 names it: "solana" (a wallet, on chain), "stripe" (the merchant's Stripe) or "paypal" (the merchant's PayPal).
                  * @enum {string}
@@ -2529,11 +2531,26 @@ export interface components {
                 gateway: "solana" | "stripe" | "paypal";
                 /** @description A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during a lost or accepted dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's. */
                 id: string;
+                /** @description On a crypto refund (`succeeded`, gateway `solana`) of a payment that carried the network fee: that fee, base units (the payment's `network_fee_amount`), which a refund never returns. Null on every other event. Absent on events created before December 2026. */
+                network_fee_not_refunded?: string | null;
+                /** @description Why: the merchant's text on a crypto refund, Stripe's reason code on a card refund (`duplicate`, `fraudulent`, `requested_by_customer`); null when none was given. Absent on events created before December 2026. */
+                reason?: string | null;
+                /** @description The refund receipt issued for this refund in the same change (a crypto refund of a payment whose document is a receipt, which takes no credit note): its id (`fian_rrc_…`). Null on any other event. Absent on events created before December 2026. */
+                refund_receipt_id?: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the refund happened: a crypto refund's block time, a card refund's success at Stripe (on `failed`, the success that failed later), a PayPal refund's completion as Fianto first read it; null on a dispute (`dispute_lost`, `reversed`). Absent on events created before December 2026.
+                 */
+                refunded_at?: string | null;
+                /** @description A crypto refund's transaction signature on Solana; null on a card refund and a dispute. Absent on events created before December 2026. */
+                signature?: string | null;
                 /**
                  * @description What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card or PayPal dispute was lost, or a dispute already lost now reads a higher amount, or a PayPal dashboard refund was made during a lost or accepted dispute; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A card refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.
                  * @enum {string}
                  */
                 status: "succeeded" | "dispute_lost" | "failed" | "reversed";
+                /** @description A card refund's Stripe id (`re_…`); null on a crypto refund and a dispute. Absent on events created before December 2026. */
+                stripe_refund_id?: string | null;
             };
         };
         /** @description The webhook body for the three checkout.session.* events (spec §6.6). */
@@ -2747,10 +2764,16 @@ export interface components {
                 /** @description `fian_tri_…`, the id the merchant's refund list shows. */
                 id: string;
                 /**
-                 * @description `overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order was paid another way), `sol` (SOL was sent).
+                 * @description `overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order was paid another way), `sol` (SOL was sent), `relay_refund` (USDC sent from another network could not be delivered and Relay sent it back to the merchant's refund wallet on that network: nothing reached Solana and the order is not paid; return it to the payer there).
                  * @enum {string}
                  */
-                kind: "overpaid" | "short" | "late" | "duplicate" | "sol";
+                kind: "overpaid" | "short" | "late" | "duplicate" | "sol" | "relay_refund";
+                /** @description A `relay_refund` item only: the transaction on `source_network` that paid the refund into the merchant's refund wallet (`0x` + 64 hex, lower case). */
+                refund_tx?: string;
+                /** @description The network the USDC was sent from ("Base"), only when it came over Circle's bridge or through Relay and one address sent all of it. Always together with `source_sender`. */
+                source_network?: string;
+                /** @description The address that sent it on `source_network`. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                source_sender?: string;
             };
         };
     };
