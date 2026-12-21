@@ -47,31 +47,30 @@ package by hand): `npm publish` ships `workspace:*` unresolved and the package c
 Every push to `master` and every pull request runs `.github/workflows/ci.yml`'s `check` job on
 Node 22.x and 24.x (see Node version above for why 20.x can't be in that matrix):
 `pnpm install --frozen-lockfile`, then `check:generated`, `lint`, `typecheck`, `test`,
-`check:packages` in that order. A separate `runtime-node20` job builds on Node 22.x and then
+`check:packages`, the README snippet check (`check:docs`) and, on Node 22.x, `scripts/check-consumers.mjs`, in that order. A separate `runtime-node20` job builds on Node 22.x and then
 switches to Node 20.3.0 — `engines.node`'s floor — to run the built `dist/` output directly. A PR
 can't merge with either job red.
 
 ## Releases
 
 Releases are automatic and run from the `release` job in `.github/workflows/ci.yml`, which
-`needs: check`: it runs only on a push to `master`, and only after every CI leg passed — a red CI
+`needs: [check, runtime-node20]`: it runs only on a push to `master`, and only after every CI leg passed — a red CI
 never publishes. Nobody runs `pnpm release` by hand outside of local testing.
 
-The first push to master publishes 0.1.0 once CI passes (see the maintainer setup below); later
-releases go through the Changesets 'Version packages' PR:
+Releases go through the Changesets 'Version packages' PR:
 
 1. Every change that affects a published package needs a changeset (see above), committed with
    the change's PR.
 2. Once that PR merges to `master` and CI passes, the `release` job runs `changeset version`,
-   which opens or updates a "Version packages" PR bumping every `@fianto/*` package together
-   (the `fixed` group in `.changeset/config.json`) and rolling the pending changesets into
+   which pushes the `changeset-release/master` branch. GitHub Actions may not open pull requests here, so a
+   maintainer opens the "Version packages" PR from that branch by hand. It bumps every `@fianto/*` package together
+   (the `fixed` group in `.changeset/config.json`) and rolls the pending changesets into
    `CHANGELOG.md` entries.
 3. Merging **that** PR runs the same job again (again only after CI passes), this time publishing every package to npm
    with provenance (`pnpm release`, i.e. `check:packages` then `changeset publish`) and creating
    the matching GitHub releases/tags.
 
-### Maintainer setup (before the first release)
+### Maintainer setup
 
-The `NPM_TOKEN` repository secret and the `@fianto` npm organization must already exist before
-the first release can run — the workflow has no way to create either. Create both first. The
-first publish ships every package at `0.1.0`; only add a changeset for a version after that.
+The release job needs the `NPM_TOKEN` repository secret and the `@fianto` npm organization; the
+workflow cannot create either.

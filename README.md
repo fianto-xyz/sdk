@@ -169,8 +169,8 @@ every status the browser SDK can report.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the development workflow, and how a change gets
 released (CI on every PR, a [Changesets](https://github.com/changesets/changesets) "Version
-packages" PR, then an npm publish once it merges and CI passes) — including the one-time setup a
-maintainer needs before the first release.
+packages" PR, then an npm publish once it merges and CI passes) — including what the
+release job needs.
 
 ## Security
 

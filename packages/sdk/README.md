@@ -492,6 +492,13 @@ One callback per event type, each typed with that event:
 | `onTransferRefundDue` | `transfer.refund_due` (a Pay by transfer payer is owed money back; `refund_item.amount` is lamports for `kind: 'sol'`, else USDC base units) |
 | `onTestEvent` | `test.event` |
 
+On `transfer.refund_due`, `refund_item.kind` says why money is owed. `relay_refund` means USDC sent from another network
+could not be delivered: Relay sent it back to the merchant's refund wallet on that network, the order is not paid, and the
+merchant returns the money to the payer there. Such an item can carry `refund_tx` (the transaction that paid it back) and
+`refund_wallet` (the wallet that received it). When one address sent all of the USDC from another network, any item also
+carries `source_network` and `source_sender`, which may be an exchange or a contract, so ask the payer where to send the
+money. Payments from other networks are not live yet, so today none of these fields arrive.
+
 A type this SDK version does not know reaches `onEvent` only.
 
 It reads the body itself, bounded by `maxBodyBytes` (default `1_048_576`, 1 MiB — fianto's own

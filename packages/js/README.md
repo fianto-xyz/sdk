@@ -21,7 +21,7 @@ jsdelivr (or anything between you and it) ever serves something other than the b
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/npm/@fianto/js@0.1.0/dist/fianto-button.global.iife.js"
+  src="https://cdn.jsdelivr.net/npm/@fianto/js@0.9.1/dist/fianto-button.global.iife.js"
   integrity="sha384-REPLACE_WITH_THE_HASH_BELOW"
   crossorigin="anonymous"
 ></script>
@@ -40,10 +40,10 @@ jsdelivr (or anything between you and it) ever serves something other than the b
 </script>
 ```
 
-Compute the `integrity` hash for whichever version you pin (this one, for `0.1.0`):
+Compute the `integrity` hash for whichever version you pin (this one, for `0.9.1`):
 
 ```bash
-curl -s https://cdn.jsdelivr.net/npm/@fianto/js@0.1.0/dist/fianto-button.global.iife.js \
+curl -s https://cdn.jsdelivr.net/npm/@fianto/js@0.9.1/dist/fianto-button.global.iife.js \
   | openssl dgst -sha384 -binary | openssl base64 -A
 ```
 
