@@ -2770,6 +2770,8 @@ export interface components {
                 kind: "overpaid" | "short" | "late" | "duplicate" | "sol" | "relay_refund";
                 /** @description A `relay_refund` item only: the transaction on `source_network` that paid the refund into the merchant's refund wallet (`0x` + 64 hex, lower case). */
                 refund_tx?: string;
+                /** @description A `relay_refund` item only: the merchant's EVM refund wallet that received the refund, EIP-55: the wallet named when the payer was quoted, even if the merchant replaced it since (`0x` + 40 hex). Absent on events created before 2026-12-20. */
+                refund_wallet?: string;
                 /** @description The network the USDC was sent from ("Base"), only when it came over Circle's bridge or through Relay and one address sent all of it. Always together with `source_sender`. */
                 source_network?: string;
                 /** @description The address that sent it on `source_network`. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */

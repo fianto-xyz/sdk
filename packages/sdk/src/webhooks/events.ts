@@ -144,7 +144,8 @@ export type PaymentDisputedEvent = {
  * to `money.format`. When the USDC came from another network and one address sent all of it, `refund_item` also carries
  * `source_network` ("Base") and `source_sender`, always together: where it came from, never where to send it back (it can
  * be an exchange or a contract: ask the payer). A `relay_refund` item carries `refund_tx`, the transaction on
- * `source_network` that paid it into the merchant's refund wallet. `order_id` is the
+ * `source_network` that paid it into the merchant's refund wallet, and `refund_wallet`, that wallet's address (send the money
+ * back from there; absent on events created before 2026-12-20). `order_id` is the
  * merchant's own order id of the checkout session; `payer_email` is present only when the payer gave one. fianto
  * does not send the refund: the merchant refunds the payer.
  */

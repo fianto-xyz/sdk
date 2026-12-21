@@ -4510,6 +4510,10 @@
                 "description": "A `relay_refund` item only: the transaction on `source_network` that paid the refund into the merchant's refund wallet (`0x` + 64 hex, lower case).",
                 "type": "string"
               },
+              "refund_wallet": {
+                "description": "A `relay_refund` item only: the merchant's EVM refund wallet that received the refund, EIP-55: the wallet named when the payer was quoted, even if the merchant replaced it since (`0x` + 40 hex). Absent on events created before 2026-12-20.",
+                "type": "string"
+              },
               "source_network": {
                 "description": "The network the USDC was sent from (\"Base\"), only when it came over Circle's bridge or through Relay and one address sent all of it. Always together with `source_sender`.",
                 "type": "string"

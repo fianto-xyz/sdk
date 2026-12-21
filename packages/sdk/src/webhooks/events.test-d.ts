@@ -213,6 +213,7 @@ expectTypeOf(refundDue.data.refund_item.kind).toEqualTypeOf<'overpaid' | 'short'
 expectTypeOf(refundDue.data.refund_item.source_network).toEqualTypeOf<string | undefined>();
 expectTypeOf(refundDue.data.refund_item.source_sender).toEqualTypeOf<string | undefined>();
 expectTypeOf(refundDue.data.refund_item.refund_tx).toEqualTypeOf<string | undefined>();
+expectTypeOf(refundDue.data.refund_item.refund_wallet).toEqualTypeOf<string | undefined>();
 expectTypeOf(refundDue.data.refund_item.amount).toEqualTypeOf<string>();
 expectTypeOf(refundDue.data.order_id).toEqualTypeOf<string>();
 expectTypeOf(refundDue.data.payer_email).toEqualTypeOf<string | undefined>();
