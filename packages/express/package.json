@@ -1,6 +1,6 @@
 {
   "name": "@fianto/express",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Express middleware for fianto webhooks and checkout.",
   "license": "MIT",
   "type": "module",

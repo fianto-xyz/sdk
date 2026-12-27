@@ -1,5 +1,13 @@
 # @fianto/hono
 
+## 0.10.0
+
+### Patch Changes
+
+- Updated dependencies [16699e3]
+- Updated dependencies [98d69f8]
+  - @fianto/sdk@0.10.0
+
 ## 0.9.1
 
 ### Patch Changes
