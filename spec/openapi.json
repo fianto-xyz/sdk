@@ -191,6 +191,7 @@
                 ]
               },
               "wallet": {
+                "description": "The wallet that paid on Solana, or for a payment made by transfer the one its customer connected on another network (0x…); null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -285,6 +286,96 @@
                   "string",
                   "null"
                 ]
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -572,6 +663,96 @@
                   "string",
                   "null"
                 ]
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -605,7 +786,7 @@
             "type": "string"
           },
           "total_amount": {
-            "description": "amount + fee_amount + network_fee_amount: what the payer pays.",
+            "description": "amount + fee_amount + network_fee_amount: what the payer pays. A transfer's delivery fee is not in it (`payment.transfer`).",
             "type": "string"
           }
         },
@@ -698,7 +879,7 @@
             "type": "string"
           },
           "customer": {
-            "description": "`wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet).",
+            "description": "`wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet), and for money sent to an address, unless the wallet that sent it is already one of your customers. A payer who paid from their own wallet on another network is named by that wallet: a lower-case `0x` address.",
             "properties": {
               "email": {
                 "type": [
@@ -822,8 +1003,98 @@
             ]
           },
           "total_amount": {
-            "description": "What the customer paid: amount + fee_amount + network_fee_amount.",
+            "description": "What the customer paid: amount + fee_amount + network_fee_amount. A transfer's delivery fee is not in it (`transfer.delivery_fee_amount`).",
             "type": "string"
+          },
+          "transfer": {
+            "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee.",
+            "properties": {
+              "delivery_fee_amount": {
+                "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "extra_amount": {
+                "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sends": {
+                "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                "items": {
+                  "description": "One transfer that paid a payment, or a part of it.",
+                  "properties": {
+                    "amount": {
+                      "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "chain_id": {
+                      "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "signature": {
+                      "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                      "type": "string"
+                    },
+                    "source_network": {
+                      "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source_sender": {
+                      "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "source_tx": {
+                      "description": "Its transaction on that network; null when it is not known.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source_network",
+                    "chain_id",
+                    "source_tx",
+                    "source_sender",
+                    "amount",
+                    "signature"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "sent_amount": {
+                "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "sent_amount",
+              "delivery_fee_amount",
+              "extra_amount",
+              "sends"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -1250,6 +1521,96 @@
                       "FAILED"
                     ],
                     "type": "string"
+                  },
+                  "transfer": {
+                    "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee.",
+                    "properties": {
+                      "delivery_fee_amount": {
+                        "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "extra_amount": {
+                        "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sends": {
+                        "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                        "items": {
+                          "description": "One transfer that paid a payment, or a part of it.",
+                          "properties": {
+                            "amount": {
+                              "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "chain_id": {
+                              "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "signature": {
+                              "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                              "type": "string"
+                            },
+                            "source_network": {
+                              "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "source_sender": {
+                              "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "source_tx": {
+                              "description": "Its transaction on that network; null when it is not known.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "source_network",
+                            "chain_id",
+                            "source_tx",
+                            "source_sender",
+                            "amount",
+                            "signature"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "sent_amount": {
+                        "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sent_amount",
+                      "delivery_fee_amount",
+                      "extra_amount",
+                      "sends"
+                    ],
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -2122,6 +2483,7 @@
                 ]
               },
               "wallet": {
+                "description": "The wallet that paid on Solana, or for a payment made by transfer the one its customer connected on another network (0x…); null when there is none.",
                 "type": [
                   "string",
                   "null"
@@ -2211,6 +2573,96 @@
                   "string",
                   "null"
                 ]
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -2861,6 +3313,96 @@
                   "string",
                   "null"
                 ]
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -2892,7 +3434,7 @@
             "type": "string"
           },
           "total_amount": {
-            "description": "amount + fee_amount + network_fee_amount: what the payer pays.",
+            "description": "amount + fee_amount + network_fee_amount: what the payer pays. A transfer's delivery fee is not in it (`payment.transfer`).",
             "type": "string"
           }
         },
@@ -3107,6 +3649,96 @@
                   "string",
                   "null"
                 ]
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -3138,7 +3770,7 @@
             "type": "string"
           },
           "total_amount": {
-            "description": "amount + fee_amount + network_fee_amount: what the payer pays.",
+            "description": "amount + fee_amount + network_fee_amount: what the payer pays. A transfer's delivery fee is not in it (`payment.transfer`).",
             "type": "string"
           }
         },
@@ -3263,7 +3895,7 @@
                 "type": "string"
               },
               "customer": {
-                "description": "`wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet).",
+                "description": "`wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet), and for money sent to an address, unless the wallet that sent it is already one of your customers. A payer who paid from their own wallet on another network is named by that wallet: a lower-case `0x` address.",
                 "properties": {
                   "email": {
                     "type": [
@@ -3379,8 +4011,98 @@
                 ]
               },
               "total_amount": {
-                "description": "What the customer paid: amount + fee_amount + network_fee_amount.",
+                "description": "What the customer paid: amount + fee_amount + network_fee_amount. A transfer's delivery fee is not in it (`transfer.delivery_fee_amount`).",
                 "type": "string"
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -3479,7 +4201,7 @@
                 "type": "string"
               },
               "customer": {
-                "description": "`wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet).",
+                "description": "`wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet), and for money sent to an address, unless the wallet that sent it is already one of your customers. A payer who paid from their own wallet on another network is named by that wallet: a lower-case `0x` address.",
                 "properties": {
                   "email": {
                     "type": [
@@ -3595,8 +4317,98 @@
                 ]
               },
               "total_amount": {
-                "description": "What the customer paid: amount + fee_amount + network_fee_amount.",
+                "description": "What the customer paid: amount + fee_amount + network_fee_amount. A transfer's delivery fee is not in it (`transfer.delivery_fee_amount`).",
                 "type": "string"
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -3629,12 +4441,19 @@
             "description": "What moved `payment.refunded_amount` for one `payment.refunded` event (Stripe Plan 4; Plan 6 Task 0c): a refund, a lost dispute, or the undoing of either. Every movement of the figure publishes exactly one event; nothing else publishes one.",
             "properties": {
               "amount": {
-                "description": "The refund's (or the dispute's) own amount (`succeeded`, `dispute_lost`), or how much the refunded figure went down (`failed`, `reversed`), base units. It can be MORE than the change of `payment.refunded_amount`: a raise is capped at the payment's amount, and a crypto refund of a document partly paid by recorded transfers counts against the transfers first. Sum `applied_amount`, never this, to follow `refunded_amount`.",
+                "description": "The refund's (or the dispute's) own amount (`succeeded`, `dispute_lost`), or how much the refunded figure went down (`failed`, `reversed`), base units. It can be MORE than the change of `payment.refunded_amount`: a raise is capped at the payment's amount, and of a crypto refund of a document also paid by recorded transfers only this payment's part counts (what went back to the wallet that made it, or what is more than those transfers). Sum `applied_amount`, never this, to follow `refunded_amount`.",
                 "type": "string"
               },
               "applied_amount": {
                 "description": "How much `payment.refunded_amount` moved for this event, base units, always more than 0: up for `succeeded` and `dispute_lost`, down for `failed` and `reversed`. One refund can be two `succeeded` events with the same `id`, and a dispute's `reversed` need not match its `dispute_lost`: follow the figure by the signed sum of `applied_amount`, once per event id, never by pairing events by `refund.id`.",
                 "type": "string"
+              },
+              "chain_id": {
+                "description": "The EVM chain id of the network a crypto refund was sent on (8453 is Base), for a payment that came from that network; null for a refund on Solana, a card refund and a dispute. Absent on events created before refunds on other networks could be recorded; such a crypto refund was sent on Solana.",
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "credit_note_id": {
                 "description": "The credit note issued for this refund in the same change (a crypto refund of an invoice): the `id` of its `credit_note.issued` event. It is null on any other event: a payment request takes no credit note, and a card refund's note is issued after, in its own `credit_note.issued`. Absent on events created before December 2026.",
@@ -3657,7 +4476,7 @@
                 "type": "string"
               },
               "network_fee_not_refunded": {
-                "description": "On a crypto refund (`succeeded`, gateway `solana`) of a payment that carried the network fee: that fee, base units (the payment's `network_fee_amount`), which a refund never returns. Null on every other event. Absent on events created before December 2026.",
+                "description": "On a crypto refund (`succeeded`, gateway `solana`) of a payment that carried the network fee: that fee, base units (the payment's `network_fee_amount`), which the refund did not return. Null if its transaction returned that fee too, and on every other event. Absent on events created before December 2026.",
                 "type": [
                   "string",
                   "null"
@@ -3686,7 +4505,7 @@
                 ]
               },
               "signature": {
-                "description": "A crypto refund's transaction signature on Solana; null on a card refund and a dispute. Absent on events created before December 2026.",
+                "description": "A crypto refund's transaction: its signature on Solana, or with `chain_id` its hash on that network (lower case); null on a card refund and a dispute. Absent on events created before December 2026.",
                 "type": [
                   "string",
                   "null"
@@ -3957,6 +4776,96 @@
                   "string",
                   "null"
                 ]
+              },
+              "transfer": {
+                "description": "Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added.",
+                "properties": {
+                  "delivery_fee_amount": {
+                    "description": "What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. \"0\" when everything was sent on Solana. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "extra_amount": {
+                    "description": "What arrived on top of `total_amount`; \"0\" when nothing did. It is not part of this payment. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sends": {
+                    "description": "The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it.",
+                    "items": {
+                      "description": "One transfer that paid a payment, or a part of it.",
+                      "properties": {
+                        "amount": {
+                          "description": "What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "chain_id": {
+                          "description": "That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "signature": {
+                          "description": "The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana).",
+                          "type": "string"
+                        },
+                        "source_network": {
+                          "description": "The network it was sent on (\"Solana\", \"Base\"), or Circle's number for one Fianto does not serve (\"Circle domain 11\"); null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_sender": {
+                          "description": "The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "source_tx": {
+                          "description": "Its transaction on that network; null when it is not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source_network",
+                        "chain_id",
+                        "source_tx",
+                        "source_sender",
+                        "amount",
+                        "signature"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "sent_amount": {
+                    "description": "Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "sent_amount",
+                  "delivery_fee_amount",
+                  "extra_amount",
+                  "sends"
+                ],
+                "type": "object"
               }
             },
             "required": [
@@ -4495,7 +5404,7 @@
                 "type": "string"
               },
               "kind": {
-                "description": "`overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order was paid another way), `sol` (SOL was sent), `relay_refund` (USDC sent from another network could not be delivered and Relay sent it back to the merchant's refund wallet on that network: nothing reached Solana and the order is not paid; return it to the payer there).",
+                "description": "`overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the payment, or after the window), `duplicate` (the order was already paid, or could no longer be paid), `sol` (SOL was sent), `relay_refund` (USDC sent from another network could not be delivered and Relay sent it back to the merchant's refund wallet on that network: nothing reached Solana and the order is not paid; return it to the payer there).",
                 "enum": [
                   "overpaid",
                   "short",

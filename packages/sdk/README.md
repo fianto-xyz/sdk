@@ -355,7 +355,8 @@ It throws an `AmountError` for a currency it does not know, and also takes `{ sy
 
 **What a total is made of.** Checkout sessions, orders, payments and subscriptions carry `amount` (the
 price, what reaches the merchant), `fee_amount` (Fianto's fee), `network_fee_amount` and
-`total_amount`, which is always `amount + fee_amount + network_fee_amount`:
+`total_amount`, which is always `amount + fee_amount + network_fee_amount`. The delivery fee of a payment sent from
+another network is not in it (see [Payments by transfer](#payments-by-transfer)):
 
 - **A card or PayPal payment carries no Fianto fee:** a card or PayPal payment, an order or
   session charged by card or PayPal, and a card or PayPal subscription read `fee_amount` and
@@ -497,7 +498,11 @@ could not be delivered: Relay sent it back to the merchant's refund wallet on th
 merchant returns the money to the payer there. Such an item can carry `refund_tx` (the transaction that paid it back) and
 `refund_wallet` (the wallet that received it). When one address sent all of the USDC from another network, any item also
 carries `source_network` and `source_sender`, which may be an exchange or a contract, so ask the payer where to send the
-money. Payments from other networks are not live yet, so today none of these fields arrive.
+money.
+
+`order.duplicate_payment` does not cover every second payment. For USDC sent to an address the checkout showed, or paid from
+a wallet connected on another network, you get `transfer.refund_due` instead, with `kind` `duplicate` or `late`. To hear of
+every second payment, handle both. Less than 0.01 USDC never sends `transfer.refund_due`.
 
 A type this SDK version does not know reaches `onEvent` only.
 
@@ -844,7 +849,7 @@ if (payment.method === 'card') {
 } else if (payment.method === 'paypal') {
   console.log(payment.customer.email); // no card, no signature
 } else {
-  console.log(payment.signature); // the Solana signature
+  console.log(payment.signature); // the Solana transaction
 }
 ```
 
@@ -1087,6 +1092,59 @@ merchant's sandbox keys connected on the devnet dashboard. To try a handler with
 
 PayPal refunds, disputes and balances are dashboard only, as for card: the v1 API has no route for
 them.
+
+## Payments by transfer
+
+A payer can send USDC to an address the checkout shows, or pay from another network, such as Base, when the merchant has
+turned that on. For your code it is a crypto payment like any other: `gateway` `'solana'`, `method` `'crypto'`, and the
+same events. Its `signature` is the Solana transaction that forwarded the money to the merchant.
+
+Once it has succeeded, the payment also carries `transfer` (type `PaymentTransfer`): what the payer sent, from which
+network, and the delivery fee. It is on `Payment`, on the `payment` of an order, a checkout session and a v1 invoice, and
+on the `payment` of `checkout.session.completed`, `order.paid`, `order.duplicate_payment`, `payment.refunded`,
+`invoice.issued` and `invoice.paid`.
+
+```ts
+import { Fianto, usdc } from '@fianto/sdk';
+
+declare const paymentId: string;
+const fianto = new Fianto();
+
+const { transfer } = await fianto.payments.retrieve(paymentId);
+if (transfer) {
+  // null means Fianto does not know the figure: never show it as 0
+  console.log('sent', transfer.sent_amount === null ? 'not known' : usdc.format(transfer.sent_amount));
+  console.log('delivery fee', transfer.delivery_fee_amount === null ? 'not known' : usdc.format(transfer.delivery_fee_amount));
+  for (const send of transfer.sends) {
+    console.log(send.source_network, send.chain_id, send.source_tx); // 'Base', 8453, '0x…'
+  }
+}
+```
+
+- `sent_amount` is `total_amount` plus the delivery fee plus the extra. `total_amount` does not change: it is still
+  `amount + fee_amount + network_fee_amount`.
+- `delivery_fee_amount` is what Circle or Relay took to bring the USDC to Solana. No part of it reached the merchant or
+  Fianto. It is `"0"` when everything was sent on Solana.
+- `extra_amount` is what arrived on top of `total_amount`. It went to the merchant's wallet and is not part of the payment.
+  When the merchant owes it back, `transfer.refund_due` of `kind` `overpaid` comes too.
+- `sends` lists the transfers that paid it (type `PaymentTransferSend`), at most the 50 largest. `chain_id` is null for
+  Solana, and also when Fianto does not serve or does not know the network: test `source_network === 'Solana'`, never
+  `chain_id === null`. `source_sender` can belong to an exchange or a contract, where money sent back is lost: ask the payer where to
+  refund.
+- **An amount can be null: Fianto does not know it.** Do not count it as 0. Fianto can learn it later, and then
+  `fianto.payments.retrieve(id)` has it.
+- **`transfer` can be missing.** It is absent on every other payment and on one that has not succeeded. An event also lacks
+  it when it was created before Fianto added the key, or when Fianto could not read it: retrieve the payment to get it.
+- **`network` is not where the money came from.** It is `"mainnet"` for live payments and `"devnet"` for test ones. Read
+  `transfer.sends[].source_network`.
+- **`customer.wallet`** is the wallet the payer connected on another network (a lower-case `0x` address). When they only
+  sent the money to an address it is null, unless the wallet that sent it is already one of the merchant's customers. Do not
+  assume it is a Solana address.
+
+The merchant refunds such a payment themselves and records it in the dashboard. `payment.refunded` then says where the
+refund was sent: `refund.chain_id` is null for Solana, else that network's chain id (8453 is Base), and `refund.signature` is
+the transaction there. `refund.gateway` still reads `'solana'`. `chain_id` is absent on events created before a refund on
+another network could be recorded; such a crypto refund was sent on Solana.
 
 ## Security
 

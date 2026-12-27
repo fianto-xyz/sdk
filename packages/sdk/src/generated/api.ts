@@ -1606,6 +1606,7 @@ export interface components {
                 id: string | null;
                 /** @description The merchant's own reference for the customer. */
                 reference: string | null;
+                /** @description The wallet that paid on Solana, or for a payment made by transfer the one its customer connected on another network (0x…); null when there is none. */
                 wallet: string | null;
             };
             /** @enum {string} */
@@ -1637,6 +1638,30 @@ export interface components {
             payment: {
                 id: string | null;
                 signature: string | null;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /** @description The public id of the document this one replaces, or null. */
             replaces: string | null;
@@ -1706,6 +1731,30 @@ export interface components {
                 id: string | null;
                 method: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /**
              * @description How much of the order's payment was refunded (Stripe Plan 4; crypto, card and PayPal alike): `none`, `partial` or `full`. The order stays `PAID`. `none` while nothing has paid it.
@@ -1716,7 +1765,7 @@ export interface components {
             refunded_amount: string;
             /** @enum {string} */
             status: "PENDING" | "PAID" | "EXPIRED" | "CANCELED";
-            /** @description amount + fee_amount + network_fee_amount: what the payer pays. */
+            /** @description amount + fee_amount + network_fee_amount: what the payer pays. A transfer's delivery fee is not in it (`payment.transfer`). */
             total_amount: string;
         };
         ApiPaymentResponse: {
@@ -1736,7 +1785,7 @@ export interface components {
              * @enum {string}
              */
             currency: "USDC" | "USD";
-            /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet). */
+            /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet), and for money sent to an address, unless the wallet that sent it is already one of your customers. A payer who paid from their own wallet on another network is named by that wallet: a lower-case `0x` address. */
             customer: {
                 email: string | null;
                 id: string | null;
@@ -1780,8 +1829,32 @@ export interface components {
             status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED";
             /** Format: date-time */
             succeeded_at: string | null;
-            /** @description What the customer paid: amount + fee_amount + network_fee_amount. */
+            /** @description What the customer paid: amount + fee_amount + network_fee_amount. A transfer's delivery fee is not in it (`transfer.delivery_fee_amount`). */
             total_amount: string;
+            /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. */
+            transfer?: {
+                /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                delivery_fee_amount: string | null;
+                /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                extra_amount: string | null;
+                /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                sends: {
+                    /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                    amount: string | null;
+                    /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                    chain_id: number | null;
+                    /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                    signature: string;
+                    /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                    source_network: string | null;
+                    /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                    source_sender: string | null;
+                    /** @description Its transaction on that network; null when it is not known. */
+                    source_tx: string | null;
+                }[];
+                /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                sent_amount: string | null;
+            };
         };
         ApiPriceResponse: {
             amount: string;
@@ -1913,6 +1986,30 @@ export interface components {
                 signature: string | null;
                 /** @enum {string} */
                 status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED";
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             } | null;
             /** @enum {string} */
             status: "OPEN" | "COMPLETED" | "EXPIRED" | "CANCELED";
@@ -2111,6 +2208,7 @@ export interface components {
                 id: string | null;
                 /** @description The merchant's own reference for the customer. */
                 reference: string | null;
+                /** @description The wallet that paid on Solana, or for a payment made by transfer the one its customer connected on another network (0x…); null when there is none. */
                 wallet: string | null;
             };
             /** @enum {string} */
@@ -2137,6 +2235,30 @@ export interface components {
             payment: {
                 id: string | null;
                 signature: string | null;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /** @description The public id of the document this one replaces, or null. */
             replaces: string | null;
@@ -2304,6 +2426,30 @@ export interface components {
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
                 method?: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /**
              * @description Absent on events created before refunds were published (November 2026); such an order reads "none" / "0".
@@ -2314,7 +2460,7 @@ export interface components {
             refunded_amount?: string;
             /** @enum {string} */
             status: "PENDING" | "PAID" | "EXPIRED" | "CANCELED";
-            /** @description amount + fee_amount + network_fee_amount: what the payer pays. */
+            /** @description amount + fee_amount + network_fee_amount: what the payer pays. A transfer's delivery fee is not in it (`payment.transfer`). */
             total_amount: string;
         };
         /** @description The webhook body for order.paid / order.expired (spec §6.6, constraints.md's published payload table). Built from EXPLICIT keys, in the published order — never a spread of `toApiOrderResponse`, which also carries `description` and `canceled_at`: fields the published contract does not list. The contract wins; a dashboard-only field must not leak into a webhook just because the API response and the webhook payload happen to share most of their shape. */
@@ -2364,6 +2510,30 @@ export interface components {
                 /** @description Absent on events created before card payments (November 2026); such a payment is "solana" / "crypto". */
                 method?: ("crypto" | "card" | "paypal") | null;
                 signature: string | null;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /**
              * @description Absent on events created before refunds were published (November 2026); such an order reads "none" / "0".
@@ -2374,7 +2544,7 @@ export interface components {
             refunded_amount?: string;
             /** @enum {string} */
             status: "PENDING" | "PAID" | "EXPIRED" | "CANCELED";
-            /** @description amount + fee_amount + network_fee_amount: what the payer pays. */
+            /** @description amount + fee_amount + network_fee_amount: what the payer pays. A transfer's delivery fee is not in it (`payment.transfer`). */
             total_amount: string;
         };
         /** @description `payment.disputed` (Stripe Plan 4 Task 4a; PayPal Plan 2): a card or PayPal payment and its dispute. */
@@ -2412,7 +2582,7 @@ export interface components {
                  * @enum {string}
                  */
                 currency: "USDC" | "USD";
-                /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet). */
+                /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet), and for money sent to an address, unless the wallet that sent it is already one of your customers. A payer who paid from their own wallet on another network is named by that wallet: a lower-case `0x` address. */
                 customer: {
                     email: string | null;
                     id: string | null;
@@ -2451,8 +2621,32 @@ export interface components {
                 status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED";
                 /** Format: date-time */
                 succeeded_at: string | null;
-                /** @description What the customer paid: amount + fee_amount + network_fee_amount. */
+                /** @description What the customer paid: amount + fee_amount + network_fee_amount. A transfer's delivery fee is not in it (`transfer.delivery_fee_amount`). */
                 total_amount: string;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
         };
         /** @description `payment.refunded`: the payment as v1 reads it right after the change (its `refund_status`, `refunded_amount`), and what moved it. An event is published only when `payment.refunded_amount` moved, and every move publishes one. Events can arrive late, twice or out of order, so the last one delivered is not always the newest: for the current figure, read `GET /v1/payments/{id}`. Over all of a payment's events, the sum of the signed `refund.applied_amount`, counted once per event id, is its `refunded_amount` minus what it was before its first event. That is 0 except for crypto refunds recorded before this event existed, which moved `refunded_amount` with no event. A running total kept from events therefore starts from a seed read from `GET /v1/payments`, and is exact only when none of the payment's events was in flight while the seed was read; to be sure, compare it with `GET /v1/payments/{id}`. */
@@ -2474,7 +2668,7 @@ export interface components {
                  * @enum {string}
                  */
                 currency: "USDC" | "USD";
-                /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet). */
+                /** @description `wallet` is null for a card or PayPal payer (a card or PayPal customer has no wallet), and for money sent to an address, unless the wallet that sent it is already one of your customers. A payer who paid from their own wallet on another network is named by that wallet: a lower-case `0x` address. */
                 customer: {
                     email: string | null;
                     id: string | null;
@@ -2513,15 +2707,41 @@ export interface components {
                 status: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED";
                 /** Format: date-time */
                 succeeded_at: string | null;
-                /** @description What the customer paid: amount + fee_amount + network_fee_amount. */
+                /** @description What the customer paid: amount + fee_amount + network_fee_amount. A transfer's delivery fee is not in it (`transfer.delivery_fee_amount`). */
                 total_amount: string;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /** @description What moved `payment.refunded_amount` for one `payment.refunded` event (Stripe Plan 4; Plan 6 Task 0c): a refund, a lost dispute, or the undoing of either. Every movement of the figure publishes exactly one event; nothing else publishes one. */
             refund: {
-                /** @description The refund's (or the dispute's) own amount (`succeeded`, `dispute_lost`), or how much the refunded figure went down (`failed`, `reversed`), base units. It can be MORE than the change of `payment.refunded_amount`: a raise is capped at the payment's amount, and a crypto refund of a document partly paid by recorded transfers counts against the transfers first. Sum `applied_amount`, never this, to follow `refunded_amount`. */
+                /** @description The refund's (or the dispute's) own amount (`succeeded`, `dispute_lost`), or how much the refunded figure went down (`failed`, `reversed`), base units. It can be MORE than the change of `payment.refunded_amount`: a raise is capped at the payment's amount, and of a crypto refund of a document also paid by recorded transfers only this payment's part counts (what went back to the wallet that made it, or what is more than those transfers). Sum `applied_amount`, never this, to follow `refunded_amount`. */
                 amount: string;
                 /** @description How much `payment.refunded_amount` moved for this event, base units, always more than 0: up for `succeeded` and `dispute_lost`, down for `failed` and `reversed`. One refund can be two `succeeded` events with the same `id`, and a dispute's `reversed` need not match its `dispute_lost`: follow the figure by the signed sum of `applied_amount`, once per event id, never by pairing events by `refund.id`. */
                 applied_amount: string;
+                /** @description The EVM chain id of the network a crypto refund was sent on (8453 is Base), for a payment that came from that network; null for a refund on Solana, a card refund and a dispute. Absent on events created before refunds on other networks could be recorded; such a crypto refund was sent on Solana. */
+                chain_id?: number | null;
                 /** @description The credit note issued for this refund in the same change (a crypto refund of an invoice): the `id` of its `credit_note.issued` event. It is null on any other event: a payment request takes no credit note, and a card refund's note is issued after, in its own `credit_note.issued`. Absent on events created before December 2026. */
                 credit_note_id?: string | null;
                 /**
@@ -2531,7 +2751,7 @@ export interface components {
                 gateway: "solana" | "stripe" | "paypal";
                 /** @description A card refund's `fian_ref_…`; a PayPal refund's id (a UUID); a recorded crypto refund's id (the console's refund id); the dispute's id when the dispute itself moved the figure (`dispute_lost`, `reversed`: `fian_dsp_…` for a card dispute, `fian_ppd_…` for a PayPal dispute); for `failed`, the refund that failed. A PayPal dashboard refund made during a lost or accepted dispute is published as `dispute_lost` with its own refund id (a UUID), not the dispute's. */
                 id: string;
-                /** @description On a crypto refund (`succeeded`, gateway `solana`) of a payment that carried the network fee: that fee, base units (the payment's `network_fee_amount`), which a refund never returns. Null on every other event. Absent on events created before December 2026. */
+                /** @description On a crypto refund (`succeeded`, gateway `solana`) of a payment that carried the network fee: that fee, base units (the payment's `network_fee_amount`), which the refund did not return. Null if its transaction returned that fee too, and on every other event. Absent on events created before December 2026. */
                 network_fee_not_refunded?: string | null;
                 /** @description Why: the merchant's text on a crypto refund, Stripe's reason code on a card refund (`duplicate`, `fraudulent`, `requested_by_customer`); null when none was given. Absent on events created before December 2026. */
                 reason?: string | null;
@@ -2542,7 +2762,7 @@ export interface components {
                  * @description When the refund happened: a crypto refund's block time, a card refund's success at Stripe (on `failed`, the success that failed later), a PayPal refund's completion as Fianto first read it; null on a dispute (`dispute_lost`, `reversed`). Absent on events created before December 2026.
                  */
                 refunded_at?: string | null;
-                /** @description A crypto refund's transaction signature on Solana; null on a card refund and a dispute. Absent on events created before December 2026. */
+                /** @description A crypto refund's transaction: its signature on Solana, or with `chain_id` its hash on that network (lower case); null on a card refund and a dispute. Absent on events created before December 2026. */
                 signature?: string | null;
                 /**
                  * @description What moved the figure; an event is published only when it moved. `succeeded`: a refund; the payment's `refunded_amount` went up by `applied_amount` (capped at `amount`). `dispute_lost`: a card or PayPal dispute was lost, or a dispute already lost now reads a higher amount, or a PayPal dashboard refund was made during a lost or accepted dispute; the figure went up. `failed`: a refund that had succeeded failed later (a card refund, up to 30 days after) and the figure went down. `reversed`: a lost dispute was a late win (`lost` → `won`), or a dispute still lost now reads a lower amount; the figure went down. A card refund that succeeds or fails while a lost dispute already covers that money moves nothing and publishes nothing; the dispute's later `reversed` carries it, so a `reversed` need not match the dispute's `dispute_lost` events.
@@ -2623,6 +2843,30 @@ export interface components {
                  * @enum {string|null}
                  */
                 status?: "PROCESSING" | "CONFIRMED" | "SUCCEEDED" | "FAILED" | null;
+                /** @description Only on a payment made by transfer, once it settled: what the customer sent, from which network, and the delivery fee. A figure that is null in an event can be known later: `GET /v1/payments/{id}` has it then. Absent when it could not be read, and on events created before this field was added. */
+                transfer?: {
+                    /** @description What Circle or Relay took to bring the USDC from another network to Solana. It is not part of the payment's `total_amount` and no part of it reached you. "0" when everything was sent on Solana. Null while it is not known. */
+                    delivery_fee_amount: string | null;
+                    /** @description What arrived on top of `total_amount`; "0" when nothing did. It is not part of this payment. Null while it is not known. */
+                    extra_amount: string | null;
+                    /** @description The transfers that paid it, in the order they arrived; the 50 largest when there are more. Less than 0.01 USDC sent beside them is counted in `sent_amount` and `extra_amount` and not listed: anybody can send it. */
+                    sends: {
+                        /** @description What left that address, its delivery fee included, 6-decimal USDC base units; null when it is not known. */
+                        amount: string | null;
+                        /** @description That network's EVM chain id; null for Solana, for a network named by Circle's number, and when the network is not known. */
+                        chain_id: number | null;
+                        /** @description The Solana transaction that delivered it (the same as `source_tx` for a transfer sent on Solana). */
+                        signature: string;
+                        /** @description The network it was sent on ("Solana", "Base"), or Circle's number for one Fianto does not serve ("Circle domain 11"); null when it is not known. */
+                        source_network: string | null;
+                        /** @description The address it was sent from on another network; null for a transfer sent on Solana, and when it is not known. It can belong to an exchange or a contract, where money sent back is lost: ask the payer where to refund. */
+                        source_sender: string | null;
+                        /** @description Its transaction on that network; null when it is not known. */
+                        source_tx: string | null;
+                    }[];
+                    /** @description Everything the customer sent, 6-decimal USDC base units: the payment's `total_amount`, the delivery fee and anything on top. Null while it is not known. */
+                    sent_amount: string | null;
+                };
             };
             /** @enum {string} */
             status: "OPEN" | "COMPLETED" | "EXPIRED" | "CANCELED";
@@ -2764,7 +3008,7 @@ export interface components {
                 /** @description `fian_tri_…`, the id the merchant's refund list shows. */
                 id: string;
                 /**
-                 * @description `overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order was paid another way), `sol` (SOL was sent), `relay_refund` (USDC sent from another network could not be delivered and Relay sent it back to the merchant's refund wallet on that network: nothing reached Solana and the order is not paid; return it to the payer there).
+                 * @description `overpaid` (more than the total arrived), `short` (the window ended before the total arrived: nothing was paid), `late` (money arrived after the payment, or after the window), `duplicate` (the order was already paid, or could no longer be paid), `sol` (SOL was sent), `relay_refund` (USDC sent from another network could not be delivered and Relay sent it back to the merchant's refund wallet on that network: nothing reached Solana and the order is not paid; return it to the payer there).
                  * @enum {string}
                  */
                 kind: "overpaid" | "short" | "late" | "duplicate" | "sol" | "relay_refund";

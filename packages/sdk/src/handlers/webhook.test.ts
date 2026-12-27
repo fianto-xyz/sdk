@@ -109,6 +109,29 @@ it('hands a relay_refund item from another network to onTransferRefundDue, typed
   expect(seen).toEqual([`Base:0x${'cd'.repeat(32)}:0x${'ef'.repeat(20)}`]);
 });
 
+it('hands the transfer of a payment sent from another network to onOrderPaid, and an older event without it', async () => {
+  const seen: string[] = [];
+  const handler = createWebhookHandler({
+    secret,
+    onOrderPaid: (e) => {
+      const { transfer } = e.data.payment;
+      seen.push(transfer ? transfer.sends.map((send) => `${send.source_network}:${send.chain_id}`).join() : 'none');
+    },
+  });
+  const event = sampleEvent('order.paid');
+  const transfer = {
+    sent_amount: '10160000', delivery_fee_amount: '50000', extra_amount: '0',
+    sends: [{
+      source_network: 'Base', chain_id: 8453, source_tx: `0x${'cd'.repeat(32)}`, source_sender: `0x${'ab'.repeat(20)}`,
+      amount: '10160000', signature: 'the-transaction-that-brought-it-to-solana',
+    }],
+  };
+  const fromBase = { ...event, data: { ...event.data, payment: { ...event.data.payment, transfer } } };
+  expect((await handler(await post(fromBase as typeof event))).status).toBe(200);
+  expect((await handler(await post(sampleEvent('order.paid')))).status).toBe(200);
+  expect(seen).toEqual(['Base:8453', 'none']);
+});
+
 it('still passes an unknown future event to onEvent', async () => {
   const onEvent = vi.fn();
   const onPaymentRefunded = vi.fn();

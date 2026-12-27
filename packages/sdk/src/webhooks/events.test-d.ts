@@ -4,7 +4,7 @@
 // F1: `switch (event.type)` over what `verifyWebhook` returns must narrow `event.data` with no
 // cast. F2: `event.id` must type-check once the URL probe (which has no id) is ruled out.
 import { expectTypeOf } from 'vitest';
-import type { CryptoPayment, PaymentCard } from '../types.js';
+import type { CryptoPayment, PaymentCard, PaymentTransfer } from '../types.js';
 import {
   isKnownEventType, refundDelta, sampleEvent, verifyWebhook,
   type FiantoWebhookEvent, type PaymentDisputedEvent, type PaymentRefundedEvent, type TransferRefundDueEvent, type UnknownWebhookEvent, type WebhookEvent,
@@ -219,6 +219,15 @@ expectTypeOf(refundDue.data.order_id).toEqualTypeOf<string>();
 expectTypeOf(refundDue.data.payer_email).toEqualTypeOf<string | undefined>();
 // @ts-expect-error a refund_due event has no payment key.
 void refundDue.data.payment;
+
+// Payments made by transfer: `transfer` is optional everywhere, absent on older events.
+expectTypeOf(orderPaid.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf(sessionCompleted.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf(refunded.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf(disputed.data.payment.transfer).toEqualTypeOf<undefined>();
+expectTypeOf(invoicePaid.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf(refunded.data.refund.chain_id).toEqualTypeOf<number | null | undefined>();
+expectTypeOf(refunded.data.refund.signature).toEqualTypeOf<string | null | undefined>();
 
 // sampleEvent's `method` is offered only where the event has that form.
 sampleEvent('order.paid', { method: 'card' });

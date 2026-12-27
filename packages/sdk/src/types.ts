@@ -25,19 +25,39 @@ export interface PaymentCard {
   last4: string | null;
 }
 
+/**
+ * What the payer of a payment made by transfer sent: the figures, and each transfer with the network
+ * it came from. Only on a `crypto` payment made by transfer, once it succeeded; the key is absent on
+ * every other payment.
+ *
+ * Amounts are 6-decimal USDC base units. An amount is null while Fianto does not know it: never read
+ * null as 0. An event keeps what was known when it was written; `GET /v1/payments/{id}` has the latest.
+ */
+export type PaymentTransfer = NonNullable<S['ApiPaymentResponse']['transfer']>;
+
+/**
+ * One transfer that paid a payment, or a part of it. `source_sender` can belong to an exchange or a
+ * contract, where money sent back is lost: ask the payer where to refund.
+ *
+ * `chain_id` is null for Solana, and also for a network Fianto does not serve or does not know: test
+ * `source_network === 'Solana'`, never `chain_id === null`.
+ */
+export type PaymentTransferSend = PaymentTransfer['sends'][number];
+
 /** A paid order's or session's payment, discriminated by `method` (or `gateway`). */
 type PaidPayment =
-  | { id: string; signature: string; gateway: 'solana'; method: 'crypto' }
-  | { id: string; signature: null; gateway: 'stripe'; method: 'card' }
-  | { id: string; signature: null; gateway: 'paypal'; method: 'paypal' };
+  | { id: string; signature: string; gateway: 'solana'; method: 'crypto'; transfer?: PaymentTransfer }
+  | { id: string; signature: null; gateway: 'stripe'; method: 'card'; transfer?: never }
+  | { id: string; signature: null; gateway: 'paypal'; method: 'paypal'; transfer?: never };
 
-/** An order's payment while nothing pays it: every key is null. */
-type UnpaidPayment = { id: null; signature: null; gateway: null; method: null };
+/** An order's payment while nothing pays it: every key is null (and `transfer` is absent). */
+type UnpaidPayment = { id: null; signature: null; gateway: null; method: null; transfer?: never };
 
 /**
  * `order.payment`: `{ id, signature, gateway, method }`. Check `method` before reading
  * `signature`: it is the Solana signature on `crypto` and null on `card` and `paypal` (no chain
- * transaction). Every key is null while nothing pays the order.
+ * transaction). Every key is null while nothing pays the order. A payment made by transfer also has
+ * `transfer`.
  */
 export type OrderPayment = PaidPayment | UnpaidPayment;
 
@@ -69,10 +89,15 @@ export type CheckoutSessionCreateParams = CheckoutSessionCommon &
 
 type PaymentCommon = Omit<
   S['ApiPaymentResponse'],
-  'gateway' | 'method' | 'card' | 'currency' | 'signature' | 'slot' | 'block_time'
+  'gateway' | 'method' | 'card' | 'currency' | 'signature' | 'slot' | 'block_time' | 'transfer'
 >;
 
-/** A payment made with a wallet on Solana: it always has its chain transaction. */
+/**
+ * A payment in USDC: from a wallet on Solana, or by transfer. It always has its Solana transaction;
+ * on a payment made by transfer that is the one that forwarded the money to the merchant, and
+ * `transfer` has the payer's own. `customer.wallet` can be a wallet of another network (a lower-case
+ * `0x` address), or null for money sent to an address.
+ */
 export type CryptoPayment = PaymentCommon & {
   gateway: 'solana';
   method: 'crypto';
@@ -81,6 +106,8 @@ export type CryptoPayment = PaymentCommon & {
   signature: string;
   slot: string | null;
   block_time: string | null;
+  /** Only on a payment made by transfer, once it succeeded; absent otherwise. */
+  transfer?: PaymentTransfer;
 };
 
 /**
@@ -98,6 +125,8 @@ export type CardPayment = Omit<PaymentCommon, 'customer'> & {
   signature: null;
   slot: null;
   block_time: null;
+  /** Absent: only a crypto payment is made by transfer. */
+  transfer?: never;
 };
 
 /**
@@ -115,6 +144,8 @@ export type PaypalPayment = Omit<PaymentCommon, 'customer'> & {
   signature: null;
   slot: null;
   block_time: null;
+  /** Absent: only a crypto payment is made by transfer. */
+  transfer?: never;
 };
 
 /**

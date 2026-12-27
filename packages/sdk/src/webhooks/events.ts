@@ -1,6 +1,6 @@
 import type { Network } from '../core/config.js';
 import type { components } from '../generated/api.js';
-import type { CardPayment, CryptoPayment, PaymentCard, PaypalPayment } from '../types.js';
+import type { CardPayment, CryptoPayment, PaymentCard, PaymentTransfer, PaypalPayment } from '../types.js';
 
 type S = components['schemas'];
 type PaymentStatus = S['ApiPaymentResponse']['status'];
@@ -14,14 +14,17 @@ type PaymentStatus = S['ApiPaymentResponse']['status'];
  * (crypto). Never test `=== 'crypto'` for the crypto branch: an older event (a late retry, a
  * replay, `events.list`) has no `method` key and would match neither. And never stop at
  * `if card … else`: that sends a PayPal payment into the crypto branch, where `signature` is null.
+ *
+ * `transfer` is only on a payment made by transfer. It can be absent there too: on an event created
+ * before Fianto added it, or when Fianto could not read it. `GET /v1/payments/{id}` has it.
  */
 type EventPaidPayment =
-  | { id: string; signature: string; gateway?: 'solana'; method?: 'crypto' }
-  | { id: string; signature: null; gateway: 'stripe'; method: 'card' }
-  | { id: string; signature: null; gateway: 'paypal'; method: 'paypal' };
+  | { id: string; signature: string; gateway?: 'solana'; method?: 'crypto'; transfer?: PaymentTransfer }
+  | { id: string; signature: null; gateway: 'stripe'; method: 'card'; transfer?: never }
+  | { id: string; signature: null; gateway: 'paypal'; method: 'paypal'; transfer?: never };
 
 /** No payment yet: every key null (`gateway`/`method` absent on an event stored before card payments). */
-type EventUnpaidPayment = { id: null; signature: null; gateway?: null; method?: null };
+type EventUnpaidPayment = { id: null; signature: null; gateway?: null; method?: null; transfer?: never };
 
 /**
  * An order event's `payment`. Check `method` before reading `signature`: it is the Solana
@@ -50,6 +53,9 @@ type OrderEvent = Omit<S['OrderEventPayload'], 'payment'> & { payment: OrderEven
  * its `signature` and no `gateway`. A card charge (`gateway: 'stripe'`) has `signature` null,
  * and fianto refunds it in full automatically. A PayPal one (`gateway: 'paypal'`) has
  * `signature` null, and fianto automatically asks PayPal to refund it in full.
+ *
+ * A second payment sent to an address the checkout showed, or from a wallet connected on another
+ * network, sends `transfer.refund_due` (kind `duplicate` or `late`) instead: handle both events.
  */
 type OrderDuplicatePaymentEvent = Omit<S['OrderDuplicatePaymentPayload'], 'payment' | 'duplicate'> & {
   payment: OrderEventPayment;
@@ -121,6 +127,10 @@ type EventPayment = Omit<CryptoPayment, 'network'> | Omit<CardPayment, 'network'
  * last one delivered is not always the newest; a seeded total is exact only when none of the
  * payment's events was in flight while the seed was read, so compare it with
  * `GET /v1/payments/{id}`, which always has the current figure.
+ *
+ * `refund.signature` is a crypto refund's transaction, and `refund.chain_id` the network it was sent
+ * on: null (or absent, on an older event) for Solana, else that network's EVM chain id (8453 is Base),
+ * and `signature` is then a hash there. `refund.gateway` reads `solana` either way.
  */
 export type PaymentRefundedEvent = { payment: EventPayment; refund: S['PaymentRefundedPayload']['refund'] };
 
@@ -137,9 +147,9 @@ export type PaymentDisputedEvent = {
  * `transfer.refund_due`: money from a Pay by transfer payment reached the merchant's wallet that the payer is owed
  * back. Sent exactly once per refund item, when the item is released to the merchant (at once, or once a screening
  * hold on the transfer is cleared). `refund_item.kind`: `overpaid` (more than the total arrived), `short` (the window
- * ended before the total arrived: nothing was paid), `late` (money arrived after the window), `duplicate` (the order
- * was paid another way), `sol` (SOL was sent) or `relay_refund` (USDC sent from another network could not be delivered:
- * Relay sent it back to the merchant's refund wallet on that network, and the order is not paid). `refund_item.amount` is
+ * ended before the total arrived: nothing was paid), `late` (money arrived after the payment, or after the window),
+ * `duplicate` (the order was already paid, or could no longer be paid), `sol` (SOL was sent) or `relay_refund` (USDC
+ * sent from another network could not be delivered: Relay sent it back to the merchant's refund wallet on that network, and the order is not paid). `refund_item.amount` is
  * in base units: USDC (6 decimals), except a `sol` item, which is in lamports (9 decimals), so never pass a `sol` amount
  * to `money.format`. When the USDC came from another network and one address sent all of it, `refund_item` also carries
  * `source_network` ("Base") and `source_sender`, always together: where it came from, never where to send it back (it can

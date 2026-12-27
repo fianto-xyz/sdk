@@ -313,3 +313,31 @@ describe.skipIf(!existsSync(join(ROOT, '.changeset/card-payments.md')))('the cha
     expect(changeset().replace(/\s+/g, ' ')).toMatch(/`currency` widens[^.]*and their webhook payloads/);
   });
 });
+
+describe('@fianto/sdk README: payments by transfer', () => {
+  const transfer = () => section(SDK, 'Payments by transfer').replace(/\s+/g, ' ');
+
+  it('names both types and every event that carries transfer', () => {
+    const text = transfer();
+    for (const word of ['`PaymentTransfer`', '`PaymentTransferSend`', '`checkout.session.completed`', '`order.paid`',
+      '`order.duplicate_payment`', '`payment.refunded`', '`invoice.issued`', '`invoice.paid`']) expect(text).toContain(word);
+  });
+
+  it('says an unknown amount is null and never 0, and that the key can be missing', () => {
+    expect(transfer()).toContain('An amount can be null: Fianto does not know it.** Do not count it as 0.');
+    expect(transfer()).toContain('`transfer` can be missing.');
+  });
+
+  it('says a null chain_id is not always Solana', () => {
+    expect(transfer()).toContain("test `source_network === 'Solana'`, never `chain_id === null`");
+  });
+
+  it('says the delivery fee is not in total_amount, and where a refund was sent', () => {
+    expect(transfer()).toContain('No part of it reached the merchant or Fianto.');
+    expect(transfer()).toContain('`refund.chain_id` is null for Solana');
+  });
+
+  it('no longer says that payments from other networks are not live', () => {
+    expect(SDK.replace(/\s+/g, ' ')).not.toMatch(/other networks are not live/i);
+  });
+});

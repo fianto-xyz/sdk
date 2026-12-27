@@ -178,25 +178,40 @@ function payment({ method }: Context, refunded: string): Payment {
   };
 }
 
+// The refund keys that are null unless the rail sets them.
+const REFUND_DETAILS = {
+  refunded_at: LATER, signature: null, chain_id: null, stripe_refund_id: null, credit_note_id: null, reason: null,
+  network_fee_not_refunded: null, refund_receipt_id: null,
+} as const;
+
 function refunded(context: Context): WebhookEventMap['payment.refunded'] {
   // A partial refund: the payment's `refunded_amount` went up by `applied_amount`.
   if (context.method === 'card') {
     return {
       payment: payment(context, '10000000'),
-      refund: { id: 'fian_ref_sample', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'stripe' },
+      refund: {
+        ...REFUND_DETAILS, id: 'fian_ref_sample', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'stripe',
+        stripe_refund_id: 're_sample',
+      },
     };
   }
   if (context.method === 'paypal') {
     return {
       payment: payment(context, '10000000'),
       // A PayPal refund's id is a UUID.
-      refund: { id: '01938a6e-5c00-7000-8000-000000000002', amount: '10000000', applied_amount: '10000000', status: 'succeeded', gateway: 'paypal' },
+      refund: {
+        ...REFUND_DETAILS, id: '01938a6e-5c00-7000-8000-000000000002', amount: '10000000', applied_amount: '10000000',
+        status: 'succeeded', gateway: 'paypal',
+      },
     };
   }
   return {
     payment: payment(context, '4000000'),
     // A recorded crypto refund's id is the console's refund id (a UUID).
-    refund: { id: '00000000-0000-4000-8000-000000000001', amount: '4000000', applied_amount: '4000000', status: 'succeeded', gateway: 'solana' },
+    refund: {
+      ...REFUND_DETAILS, id: '00000000-0000-4000-8000-000000000001', amount: '4000000', applied_amount: '4000000',
+      status: 'succeeded', gateway: 'solana', signature: SIGNATURE.replace('5', '3'), network_fee_not_refunded: FIGURES.crypto.network_fee_amount,
+    },
   };
 }
 

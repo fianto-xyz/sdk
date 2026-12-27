@@ -8,7 +8,7 @@ import { expectTypeOf } from 'vitest';
 import type { Fianto } from './client.js';
 import type {
   CardPayment, CardSubscription, CheckoutSession, CheckoutSessionCreateParams, CryptoPayment, CryptoSubscription, FiantoEvent,
-  Order, OrderPayment, PaidSessionPayment, Payment, PaymentCard, PaymentMethod, PaypalPayment, PaypalSubscription, Subscription,
+  Order, OrderPayment, PaidSessionPayment, Payment, PaymentCard, PaymentMethod, PaymentTransfer, PaymentTransferSend, PaypalPayment, PaypalSubscription, Subscription,
   SubscriptionPaypalAccount,
 } from './types.js';
 import { isEventType } from './webhooks/events.js';
@@ -345,3 +345,28 @@ void cardPayerWithWallet;
 // @ts-expect-error a card subscription never carries PayPal's subscription id.
 const cardWithPaypalId: Pick<CardSubscription, 'paypal_subscription_id'> = { paypal_subscription_id: 'I-1' };
 void cardWithPaypalId;
+
+// --- Payments made by transfer: `transfer` is optional, on the crypto branch only -------------------
+expectTypeOf(payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf(order.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf(session.payment?.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf<CryptoPayment['transfer']>().toEqualTypeOf<PaymentTransfer | undefined>();
+expectTypeOf<CardPayment['transfer']>().toEqualTypeOf<undefined>();
+expectTypeOf<PaypalPayment['transfer']>().toEqualTypeOf<undefined>();
+if (order.payment.id === null) expectTypeOf(order.payment.transfer).toEqualTypeOf<undefined>();
+// A figure Fianto does not know is null, never "0".
+expectTypeOf<PaymentTransfer['sent_amount']>().toEqualTypeOf<string | null>();
+expectTypeOf<PaymentTransfer['delivery_fee_amount']>().toEqualTypeOf<string | null>();
+expectTypeOf<PaymentTransfer['extra_amount']>().toEqualTypeOf<string | null>();
+expectTypeOf<PaymentTransfer['sends']>().toEqualTypeOf<PaymentTransferSend[]>();
+expectTypeOf<PaymentTransferSend['chain_id']>().toEqualTypeOf<number | null>();
+expectTypeOf<PaymentTransferSend['source_network']>().toEqualTypeOf<string | null>();
+expectTypeOf<PaymentTransferSend['source_sender']>().toEqualTypeOf<string | null>();
+expectTypeOf<PaymentTransferSend['signature']>().toEqualTypeOf<string>();
+// Code written before `transfer` still builds these values without it.
+const orderPaymentBeforeTransfer: OrderPayment = { id: 'fian_pay_1', signature: 'sig', gateway: 'solana', method: 'crypto' };
+void orderPaymentBeforeTransfer;
+declare const transferBlock: PaymentTransfer;
+// @ts-expect-error a card payment is never made by transfer
+const cardByTransfer: OrderPayment = { id: 'fian_pay_1', signature: null, gateway: 'stripe', method: 'card', transfer: transferBlock };
+void cardByTransfer;

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { FiantoError } from '../core/errors.js';
+import type { PaymentTransfer } from '../types.js';
 import { WEBHOOK_EVENT_TYPES, type WebhookEventType } from './events.js';
 import { sampleEvent, sampleVerificationEvent } from './samples.js';
 
@@ -34,7 +35,10 @@ it.each(WEBHOOK_EVENT_TYPES)('%s validates against the documented envelope', (ty
 // A key the spec marks "Absent on events created before …" is one today's backend always sends,
 // so a sample (which stands for today's event) must carry it too (I2). Keys that are optional for
 // another reason (`failure`, `period`, `duplicate.gateway`) depend on the event and stay optional.
-const PRE_DEPLOY = /^Absent on events created before /;
+// The sentence can stand alone or end a longer description (`payment.refunded`'s refund keys).
+const PRE_DEPLOY = /(^|\. )Absent on events created before /;
+// `refund_wallet` says the same, but only a `relay_refund` item has it, so it stays optional.
+const CONDITIONAL = new Set(['refund_wallet']);
 function today(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(today);
   if (!schema || typeof schema !== 'object') return schema;
@@ -43,7 +47,7 @@ function today(schema: unknown): unknown {
   const properties = out.properties as Record<string, { description?: string }> | undefined;
   if (properties) {
     const required = new Set((out.required as string[] | undefined) ?? []);
-    for (const [k, v] of Object.entries(properties)) if (PRE_DEPLOY.test(v.description ?? '')) required.add(k);
+    for (const [k, v] of Object.entries(properties)) if (PRE_DEPLOY.test(v.description ?? '') && !CONDITIONAL.has(k)) required.add(k);
     out.required = [...required];
   }
   return out;
@@ -295,5 +299,39 @@ it('still validates an order event stored before one-time payments carried the n
     const event = sampleEvent(type);
     const { network_fee_amount: _fee, ...data } = event.data;
     expect(validate({ ...event, data: { ...data, total_amount: '10100000' } }), JSON.stringify(validate.errors)).toBe(true);
+  }
+});
+
+// USDC sent by transfer, from another network (December 2026). There is no sample of it: a test passes its own `payment`.
+const TRANSFER: PaymentTransfer = {
+  sent_amount: '10160000', delivery_fee_amount: '50000', extra_amount: '0',
+  sends: [{
+    source_network: 'Base', chain_id: 8453, source_tx: `0x${'cd'.repeat(32)}`, source_sender: `0x${'ab'.repeat(20)}`,
+    amount: '10160000', signature: 'the-transaction-that-brought-it-to-solana',
+  }],
+};
+
+it('validates a payment made by transfer on every event that carries it, passed through data', () => {
+  for (const type of ['checkout.session.completed', 'order.paid', 'order.duplicate_payment', 'payment.refunded', 'invoice.issued', 'invoice.paid'] as const) {
+    const event = sampleEvent(type);
+    expect('transfer' in event.data.payment, type).toBe(false);
+    validateToday(type, { ...event, data: { ...event.data, payment: { ...event.data.payment, transfer: TRANSFER } } });
+  }
+});
+
+it('validates a transfer whose figures and source are not known', () => {
+  const { payment } = sampleEvent('order.paid').data;
+  const transfer: PaymentTransfer = {
+    sent_amount: null, delivery_fee_amount: null, extra_amount: null,
+    sends: [{ ...TRANSFER.sends[0]!, source_network: null, chain_id: null, source_tx: null, source_sender: null, amount: null }],
+  };
+  validateToday('order.paid', sampleEvent('order.paid', { data: { payment: { ...payment, transfer } as typeof payment } }));
+});
+
+it('gives a refund sample every key of today, with the network it was sent on', () => {
+  expect(sampleEvent('payment.refunded').data.refund).toMatchObject({ signature: expect.any(String), chain_id: null, stripe_refund_id: null });
+  expect(sampleEvent('payment.refunded').data.refund.signature).not.toBe(sampleEvent('payment.refunded').data.payment.signature);
+  for (const method of ['card', 'paypal'] as const) {
+    expect(sampleEvent('payment.refunded', { method }).data.refund, method).toMatchObject({ signature: null, chain_id: null });
   }
 });
