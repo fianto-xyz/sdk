@@ -32,7 +32,6 @@ it('rejects InvalidSessionError for a bad url without assigning', async () => {
   expect(assign).not.toHaveBeenCalled();
 });
 
-// D10: a page sent to checkout and restored from the bfcache must not leave its caller hanging.
 it('resolves closed/returned_from_redirect when the page comes back from the bfcache', async () => {
   const promise = redirectToCheckout(SESSION);
   await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(SESSION.url));

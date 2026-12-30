@@ -1,8 +1,3 @@
-// Type-level checks only — see `../core/errors.test-d.ts` for why this is a `*.test-d.ts` file
-// (compiled by `tsc -p tsconfig.json` under `pnpm typecheck`, never run by vitest).
-//
-// F1/F2: `onEvent` and `onError` receive business events only (the handler answers the URL
-// probe itself), so `switch (event.type)` narrows `event.data` and `event.id` is a string.
 import { expectTypeOf } from 'vitest';
 import type { FiantoWebhookEvent, PaymentDisputedEvent, PaymentRefundedEvent } from '../webhooks/events.js';
 import { refundDelta } from '../webhooks/refund-delta.js';
@@ -35,7 +30,6 @@ createWebhookHandler({
   },
 });
 
-// The callbacks for the card-payment and invoice events, each typed with its own payload.
 createWebhookHandler({
   onPaymentRefunded: (event) => {
     expectTypeOf(event.type).toEqualTypeOf<'payment.refunded'>();

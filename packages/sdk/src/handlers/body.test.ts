@@ -6,8 +6,6 @@ function streamOf(chunks: unknown[]) {
     pull(controller) {
       const next = chunks.shift();
       if (next === undefined) controller.close();
-      // Pushed through unchanged (even when not a Uint8Array) to simulate a stream that
-      // doesn't honour the `ReadableStream<Uint8Array>` type at runtime.
       else (controller as ReadableStreamDefaultController<unknown>).enqueue(next);
     },
     cancel() { state.canceled = true; },
@@ -26,8 +24,6 @@ it('reads a well-formed Uint8Array body into one buffer with the prefix', async 
 });
 
 it('rejects a chunk that is not a Uint8Array instead of silently bypassing the size limit', async () => {
-  // A string chunk has no numeric byteLength: `size += value.byteLength` would make `size`
-  // NaN, and `NaN > limit` is always false, so an unbounded body would sail through unrejected.
   const { stream, state } = streamOf(['not-bytes']);
   await expect(readBoundedBody(requestWith(stream), new Uint8Array(0), 10)).rejects.toMatchObject({
     name: 'WebhookVerificationError',

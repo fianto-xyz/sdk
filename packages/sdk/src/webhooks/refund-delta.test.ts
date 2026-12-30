@@ -8,14 +8,12 @@ import { sampleEvent } from './samples.js';
 type RefundStatus = PaymentRefundedEvent['refund']['status'];
 
 let next = 0;
-/** One `payment.refunded` event: a fresh event id, and the given refund status, id and applied amount. */
 function refunded(status: RefundStatus, applied: string, refundId = 'fian_ref_sample'): WebhookEventOf<'payment.refunded'> {
   next += 1;
   const event = sampleEvent('payment.refunded', { id: `evt_${next.toString(16).padStart(32, '0')}`, method: 'card' });
   return { ...event, data: { ...event.data, refund: { ...event.data.refund, id: refundId, status, applied_amount: applied } } };
 }
 
-/** What an integrator keeps: a seed, plus each event's delta counted once per event id. */
 function total(seed: bigint, events: readonly WebhookEventOf<'payment.refunded'>[]): bigint {
   const counted = new Map<string, bigint>();
   for (const event of events) if (!counted.has(event.id)) counted.set(event.id, refundDelta(event.data));
@@ -44,7 +42,6 @@ it('sums a lost dispute and its late win to zero', () => {
 });
 
 it('counts two succeeded events with one refund id', () => {
-  // One card refund can move the figure twice (two `succeeded` events, the same `refund.id`).
   const first = refunded('succeeded', '6000000', 'fian_ref_one');
   const second = refunded('succeeded', '4000000', 'fian_ref_one');
   expect(first.data.refund.id).toBe(second.data.refund.id);
@@ -113,8 +110,6 @@ it('refuses a refund status this SDK version does not know with its own code, te
 });
 
 it('follows a dispute whose reversed is less than its dispute_lost: never undo the dispute_lost', () => {
-  // Lost 25; a 10 refund then succeeds while the lost dispute covers it, which moves nothing and
-  // publishes nothing; the late win's reversed carries 15, not 25. The figure ends at 10.
   const lost = refunded('dispute_lost', '25000000', 'fian_dsp_sample');
   const won = refunded('reversed', '15000000', 'fian_dsp_sample');
   for (const order of permutations([lost, won])) expect(total(0n, order)).toBe(10_000_000n);

@@ -1,7 +1,3 @@
-// Type-level checks only — compiled by `tsc -p tsconfig.json` (`pnpm typecheck`), never run by
-// vitest (see @fianto/sdk's `core/errors.test-d.ts` for why).
-//
-// F11: createSession receives the Hono Context, typed by the app's Env when one is given.
 import { Hono, type Context } from 'hono';
 import { expectTypeOf } from 'vitest';
 import { checkout } from './index.js';

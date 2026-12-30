@@ -82,7 +82,6 @@ function normaliseBaseUrl(raw: string): string {
   try {
     url = new URL(raw);
   } catch {
-    // Never echo `raw`: it may carry embedded userinfo/credentials (https://user:pass@host).
     throw new FiantoError('Invalid baseUrl: could not be parsed as a URL.');
   }
   const secure = url.protocol === 'https:' || (url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname));
@@ -101,14 +100,12 @@ function resolveNetwork(value: string | undefined): Network | undefined {
 
 const KEY_PREFIXES: Record<Network, string> = { mainnet: 'fian_sk_live_', devnet: 'fian_sk_test_' };
 
-/** The network an app secret is for, read from its prefix; undefined for any other shape. */
 function keyNetwork(appSecret: string): Network | undefined {
   if (appSecret.startsWith(KEY_PREFIXES.mainnet)) return 'mainnet';
   if (appSecret.startsWith(KEY_PREFIXES.devnet)) return 'devnet';
   return undefined;
 }
 
-/** The messages for a key used on the other network (the API would answer 401 api_key_wrong_network). */
 const KEY_NETWORK_COPY = {
   keyMismatch: (key: Network, network: Network): string => {
     const [kind, other] = key === 'mainnet' ? ['live', 'test'] : ['test', 'live'];
@@ -130,9 +127,6 @@ const KEY_NETWORK_COPY = {
 
 export function resolveConfig(options: ClientOptions): ResolvedConfig {
   const g = globalThis as { window?: unknown; document?: unknown; importScripts?: unknown };
-  // A page (window + document), or a browser Web Worker: it has neither, but its bundle still
-  // ships to the visitor. `importScripts` exists only in browsers' worker scopes (dedicated,
-  // shared, service) — not in Cloudflare Workers, Deno, Bun or Vercel Edge, which run on servers.
   const browser = (typeof g.window !== 'undefined' && typeof g.document !== 'undefined') || typeof g.importScripts === 'function';
   if (browser && !options.dangerouslyAllowBrowser) {
     throw new FiantoError(
@@ -143,11 +137,8 @@ export function resolveConfig(options: ClientOptions): ResolvedConfig {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   if (typeof fetchImpl !== 'function') throw new FiantoError('No fetch implementation: pass options.fetch (Node ≥ 20 has one built in).');
   const explicitNetwork = resolveNetwork(options.network ?? env('FIANTO_NETWORK'));
-  // Credentials first: a missing one is reported before an unparseable base URL, as it always was.
   const appId = required(options.appId ?? env('FIANTO_APP_ID'), 'appId', 'FIANTO_APP_ID');
   const appSecret = required(options.appSecret ?? env('FIANTO_APP_SECRET'), 'appSecret', 'FIANTO_APP_SECRET');
-  // A live key works only on mainnet and a test key only on devnet: the API would refuse the other
-  // with 401 api_key_wrong_network, so say so here. A key with neither prefix is left to the API.
   const fromKey = keyNetwork(appSecret);
   if (explicitNetwork !== undefined && fromKey !== undefined && explicitNetwork !== fromKey) {
     throw new FiantoError(KEY_NETWORK_COPY.keyMismatch(fromKey, explicitNetwork));
@@ -156,9 +147,6 @@ export function resolveConfig(options: ClientOptions): ResolvedConfig {
   const baseUrl = normaliseBaseUrl(
     options.baseUrl ?? env('FIANTO_BASE_URL') ?? (network === 'devnet' ? DEVNET_BASE_URL : DEFAULT_BASE_URL),
   );
-  // An EXPLICIT network must not be silently overridden by a stray FIANTO_BASE_URL (or baseUrl)
-  // that is the other network's own host: that sends the calls to the wrong network. Any other
-  // URL (self-hosted, local) still wins.
   if (options.network !== undefined) {
     const other = network === 'devnet' ? DEFAULT_BASE_URL : DEVNET_BASE_URL;
     if (baseUrl === other) {
@@ -168,8 +156,6 @@ export function resolveConfig(options: ClientOptions): ResolvedConfig {
       );
     }
   }
-  // However the network or base URL was set, a known key prefix must match a known fianto host:
-  // that host would refuse the key (401 api_key_wrong_network). Any other host is not checked.
   const hostNetwork: Network | undefined = baseUrl === DEFAULT_BASE_URL ? 'mainnet' : baseUrl === DEVNET_BASE_URL ? 'devnet' : undefined;
   if (fromKey !== undefined && hostNetwork !== undefined && hostNetwork !== fromKey) {
     throw new FiantoError(KEY_NETWORK_COPY.keyOnOtherHost(fromKey, baseUrl));

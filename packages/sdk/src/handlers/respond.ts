@@ -10,6 +10,5 @@ export function report(fn: () => void): void {
   try {
     fn();
   } catch {
-    // Swallowed on purpose: the response is already decided.
   }
 }

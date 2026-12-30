@@ -3,9 +3,6 @@ import { consoleOutput } from './output.js';
 import { main } from './main.js';
 
 const controller = new AbortController();
-// First Ctrl-C: abort the signal so the running command (e.g. `events tail`) can wind down after
-// finishing whatever forward is in flight, then exit 130. A second Ctrl-C means "stop now" —
-// exit immediately without waiting for that cleanup.
 let interrupted = false;
 process.on('SIGINT', () => {
   if (interrupted) process.exit(130);

@@ -32,8 +32,6 @@ export class PagePromise<T> implements PromiseLike<Page<T>>, AsyncIterable<T> {
     return this.first;
   }
 
-  // Deliberately thenable: `await`ing a list() call is the documented way to get its first page,
-  // alongside `for await` for every item.
   // oxlint-disable-next-line unicorn/no-thenable -- see comment above
   then<R1 = Page<T>, R2 = never>(
     onfulfilled?: ((value: Page<T>) => R1 | PromiseLike<R1>) | null,

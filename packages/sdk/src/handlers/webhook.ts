@@ -102,7 +102,6 @@ const CALLBACKS: { [K in WebhookEventType]: keyof WebhookCallbacks } = {
  * unordered: make callbacks idempotent (dedupe on event.id) and fast (fianto waits 10 s).
  */
 export function createWebhookHandler(options: WebhookHandlerOptions = {}): (request: Request) => Promise<Response> {
-  // Configuration mistakes fail here, when the route is set up, not on the first delivery.
   const tolerance = resolveTolerance(options.toleranceSeconds);
   const maxBodyBytes = resolveMaxBodyBytes(options.maxBodyBytes);
   if (options.secret !== undefined) secretKeys(options.secret);
@@ -111,7 +110,6 @@ export function createWebhookHandler(options: WebhookHandlerOptions = {}): (requ
     if (request.method !== 'POST') return json(405, { error: 'method_not_allowed' }, { allow: 'POST' });
     let event: WebhookEvent;
     try {
-      // Headers, timestamp and secret first: a request that cannot verify is refused unread.
       const signed = readSignedHeaders(request.headers, tolerance, Date.now());
       const keys = secretKeys(options.secret);
       const prefix = signedPrefix(signed);

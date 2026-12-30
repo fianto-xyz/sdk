@@ -15,7 +15,6 @@ it('gives every StatusTextKey a non-empty line in every locale', () => {
 it('maps order_session_mismatch to a dedicated key, never generic "try again"', () => {
   expect(errorTextKey('order_session_mismatch')).toBe('mismatch');
   expect(STATUS_TEXT.en.mismatch).not.toBe(STATUS_TEXT.en.generic);
-  // Retrying with the same terms can't succeed — the copy must say to reload, not just retry.
   expect(STATUS_TEXT.en.mismatch.toLowerCase()).toContain('reload');
 });
 
@@ -25,10 +24,6 @@ it('maps plan_limit_reached to a dedicated, neutral key that never promises a re
   expect(STATUS_TEXT.en.unavailable.toLowerCase()).not.toContain('try again');
 });
 
-// S1/S5/S3: codes a retry with the same params can never fix get the neutral line, not "try again".
-// payment_method_unavailable: a checkout without crypto that no card or PayPal can serve (Stripe or
-// PayPal not connected or needing attention, the method off, an amount that is not whole cents):
-// retrying never helps.
 it.each(['order_id_in_use', 'price_ended', 'product_ended', 'subscriptions_paused', 'payment_method_unavailable'])('maps %s to unavailable', (code) => {
   expect(errorTextKey(code)).toBe('unavailable');
 });
@@ -58,4 +53,14 @@ it('still maps the other known codes to their existing keys', () => {
 it('builds button text with a locale-specific prefix and an aria-label carrying "fianto"', () => {
   expect(buttonText('pay', 'en')).toEqual({ prefix: 'Pay with', ariaLabel: 'Pay with fianto' });
   expect(buttonText('plain', 'en')).toEqual({ prefix: '', ariaLabel: 'fianto' });
+});
+
+it('never says in a lost-window line whether the payer was charged, in any locale', () => {
+  expect(STATUS_TEXT.en.lost).not.toMatch(/charged|paid|fail|cancel/i);
+  expect(STATUS_TEXT.vi.lost).not.toMatch(/trừ tiền|tính phí|đã được thanh toán|thất bại|hủy/i);
+});
+
+it('never promises in an unavailable line that a retry will work, in any locale', () => {
+  expect(STATUS_TEXT.en.unavailable).not.toMatch(/try again|retry/i);
+  expect(STATUS_TEXT.vi.unavailable).not.toMatch(/thử lại/i);
 });

@@ -50,25 +50,10 @@ async function readStream(req: ExpressRequest, limit: number): Promise<Uint8Arra
   return out;
 }
 
-/**
- * True once anything has read the request stream. body-parser 1.x (Express 4) flags the
- * request it reads with `_body`; any reader leaves `readableDidRead`/`readableEnded` set.
- */
 function streamConsumed(req: ExpressRequest): boolean {
   return (req as { _body?: unknown })._body === true || req.readableDidRead === true || req.readableEnded === true;
 }
 
-/**
- * The exact bytes of the request body.
- *
- * `req.body instanceof Uint8Array` (a Buffer, set by express.raw()) means a parser ran but handed
- * us the untouched bytes, so we use it. Otherwise, if nothing has read the stream yet we read it
- * ourselves — whatever `req.body` holds: Express 5 leaves it `undefined`, but Express 4's
- * body-parser sets `{}` even when it skips a request (a global express.urlencoded() or
- * express.text() in front of a JSON webhook). Once the stream has been read and transformed we can
- * no longer recover the original bytes, so we refuse loudly instead of verifying (or forwarding)
- * something that is not what the server received.
- */
 async function rawBody(req: ExpressRequest, limit: number): Promise<Uint8Array | undefined> {
   const body: unknown = req.body;
   if (body instanceof Uint8Array) return body;
@@ -86,7 +71,6 @@ export async function toFetchRequest(req: ExpressRequest, limitBytes: number = D
   return new Request(`${req.protocol}://${req.get('host')}${req.originalUrl}`, {
     method: req.method,
     headers,
-    // No copy: a Buffer from express.raw() or our own read buffer, handed over as-is.
     body: body as Uint8Array<ArrayBuffer> | undefined,
   });
 }

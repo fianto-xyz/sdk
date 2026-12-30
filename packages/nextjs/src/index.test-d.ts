@@ -1,9 +1,3 @@
-// Type-level checks only — compiled by `tsc -p tsconfig.json` (`pnpm typecheck`), never run by
-// vitest (see @fianto/sdk's `core/errors.test-d.ts` for why).
-//
-// F11: `Checkout()`'s POST must still satisfy what Next.js 16's generated route validator
-// demands of a route module's POST (copied from next's typegen `RouteHandlerConfig`), for a
-// static route and a dynamic one, while createSession sees the route context typed.
 import { expectTypeOf } from 'vitest';
 import { Checkout, type RouteContext } from './index.js';
 

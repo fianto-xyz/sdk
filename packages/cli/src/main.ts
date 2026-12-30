@@ -112,7 +112,6 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
         if (!type) throw new UsageError('trigger requires an event type, e.g. fianto trigger test.event');
         const forwardTo = values['forward-to'];
         const secret = forwardTo ? await webhookSecretFrom(values, deps.env) : undefined;
-        // Lazy: a --forward-to run makes no API call and must not require app credentials.
         const getClient = () => deps.makeClient(credentialsFrom(values, deps.env));
         await trigger(
           type,
@@ -121,7 +120,6 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
             secret: secret?.secret,
             secretFromEnv: secret?.fromEnv,
             allowRemote: values['allow-remote'],
-            // Only a --forward-to run builds a sample, so only it validates the network here.
             network: forwardTo ? networkFrom(values.network, deps.env.FIANTO_NETWORK) : undefined,
             method: parseMethod(values.method),
           },
@@ -220,14 +218,8 @@ function handleError(deps: Deps, error: unknown): number {
   return 1;
 }
 
-/** `withCause` never walks past this many `.cause` links — a guard against a cyclic chain. */
 const MAX_CAUSE_DEPTH = 10;
 
-/**
- * Appends ` (cause: ...)` — the innermost cause in the chain, so e.g. `ECONNREFUSED` still
- * surfaces through however many wrapper errors sit on top of it — when `error.cause` is present.
- * Always one line.
- */
 function withCause(message: string, error: unknown): string {
   if (!(error instanceof Error) || error.cause === undefined) return message;
   let cause: unknown = error.cause;

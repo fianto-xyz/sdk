@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The CDN bundle targets es2020 and tsdown lowers syntax but adds no polyfills: a newer built-in
-// in the source throws at runtime on older browsers (Object.hasOwn: Safari < 15.4).
 const NEWER_BUILT_INS = [/\bObject\.hasOwn\(/, /\.at\(/, /\bstructuredClone\(/, /\.findLast(Index)?\(/, /\.replaceAll\(/];
 
 function sources(dir: string): string[] {

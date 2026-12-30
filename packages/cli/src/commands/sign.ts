@@ -47,11 +47,6 @@ export async function sign(options: SignInput, output: Output): Promise<void> {
   );
 }
 
-/**
- * Single-quotes a value for a POSIX shell, escaping embedded single quotes (`'\''`). Every
- * interpolated value in the printed `curl` command goes through this — an id containing `'`,
- * `$(...)`, spaces or a newline stays inert text inside the quotes instead of breaking out (C4).
- */
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }

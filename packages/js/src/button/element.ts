@@ -18,12 +18,6 @@ const OBSERVED_ATTRIBUTES = [
 
 const ERROR_DISPLAY_MS = 6000;
 
-// `HTMLElement` doesn't exist outside a DOM (SSR, a plain Node `require`/`import`): referencing it
-// in an `extends` clause throws at module-evaluation time, before `defineFiantoButton`'s own
-// `typeof customElements === 'undefined'` guard ever runs. Extend a no-op stand-in there instead,
-// so importing this module never throws — only *instantiating* the class (which nothing does
-// outside a real DOM: `defineFiantoButton` never constructs it, `customElements.define` doesn't
-// either) would need a real `HTMLElement`.
 const HTMLElementBase: typeof HTMLElement =
   typeof HTMLElement === 'undefined' ? (class {} as unknown as typeof HTMLElement) : HTMLElement;
 
@@ -48,9 +42,6 @@ export class FiantoButtonElement extends HTMLElementBase {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
-    // A `session` set on the element before `<fianto-button>` was defined is an own data property
-    // shadowing the accessor: move it onto the private field (the standard upgrade pattern).
-    // Not Object.hasOwn: that is ES2022, and the CDN bundle targets es2020 with no polyfills.
     if (Object.prototype.hasOwnProperty.call(this, 'session')) {
       const value = (this as { session?: CheckoutSessionSource }).session;
       delete (this as { session?: CheckoutSessionSource }).session;
@@ -68,7 +59,6 @@ export class FiantoButtonElement extends HTMLElementBase {
 
   connectedCallback(): void {
     this.#render();
-    // Not the host: it is display: inline, and ResizeObserver never fires for an inline box.
     this.#stopObserving?.();
     const container = this.parentElement ?? (this.getRootNode() as { host?: Element }).host ?? null;
     this.#stopObserving = observeOverflow(this.shadowRoot!.querySelector('button')!, container);
@@ -138,8 +128,6 @@ export class FiantoButtonElement extends HTMLElementBase {
     if (button) applyOverflowFallback(button);
   }
 
-  // Loading uses aria-disabled (plus #onClick's guard), not native `disabled`, so the button keeps
-  // keyboard focus; native `disabled` is only for the explicit `disabled` attribute.
   #applyBusy(button: HTMLButtonElement, loading: boolean): void {
     button.setAttribute('aria-busy', String(loading));
     if (loading || this.#held) button.setAttribute('aria-disabled', 'true');
@@ -147,9 +135,6 @@ export class FiantoButtonElement extends HTMLElementBase {
     button.disabled = this.#resolved.disabled;
   }
 
-  // `hold`: the checkout window was lost (result unknown). Keep the text until the next click and
-  // hold the button for ERROR_DISPLAY_MS, so the payer reads it rather than starting a second
-  // checkout straight away.
   #setStatus(key: StatusTextKey | null, hold = false): void {
     const status = this.shadowRoot?.querySelector('.fianto-status');
     if (status) status.textContent = key ? STATUS_TEXT[this.#resolved.locale][key] : '';
@@ -180,7 +165,6 @@ export class FiantoButtonElement extends HTMLElementBase {
 
   #onClick(): void {
     if (this.#resolved.disabled) return;
-    // Busy: the popup may have gone behind the page. Bring it back rather than open another.
     if (this.#loading) {
       focusCheckout();
       return;
@@ -224,8 +208,6 @@ export class FiantoButtonElement extends HTMLElementBase {
         this.#setLoading(false);
         const code = error instanceof FiantoCheckoutError ? error.code : 'unknown';
         const message = error instanceof Error ? error.message : 'Checkout could not be started.';
-        // Payer-facing copy comes from button-core by code, never `message`: that is your route's
-        // text for you (it can name params), and it stays in the event for you to log.
         this.#setStatus(errorTextKey(code));
         this.dispatchEvent(
           new CustomEvent('fianto:error', {
@@ -239,11 +221,6 @@ export class FiantoButtonElement extends HTMLElementBase {
   }
 }
 
-// The standard pattern for a custom element's .d.ts: lets `document.querySelector('fianto-button')`
-// (and `createElement`, `getElementsByTagName`, …) resolve to `FiantoButtonElement` — with its
-// `session` property, etc. — instead of the generic `Element`/`HTMLElement`. Only covers the
-// default tag name `defineFiantoButton` registers below; a caller that renames it via
-// `defineFiantoButton('my-tag')` gets no type benefit from this augmentation.
 declare global {
   interface HTMLElementTagNameMap {
     'fianto-button': FiantoButtonElement;

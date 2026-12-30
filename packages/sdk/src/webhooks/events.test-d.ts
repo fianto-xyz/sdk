@@ -1,8 +1,3 @@
-// Type-level checks only — see `../core/errors.test-d.ts` for why this is a `*.test-d.ts` file
-// (compiled by `tsc -p tsconfig.json` under `pnpm typecheck`, never run by vitest).
-//
-// F1: `switch (event.type)` over what `verifyWebhook` returns must narrow `event.data` with no
-// cast. F2: `event.id` must type-check once the URL probe (which has no id) is ruled out.
 import { expectTypeOf } from 'vitest';
 import type { CryptoPayment, PaymentCard, PaymentTransfer } from '../types.js';
 import {
@@ -20,13 +15,11 @@ export async function narrowsTheVerifiedEvent(): Promise<void> {
   switch (event.type) {
     case 'order.paid':
       expectTypeOf(event.data.order_id).toEqualTypeOf<string>();
-      // Absent on events created before one-time payments carried the network fee (October 2026): optional.
       expectTypeOf(event.data.network_fee_amount).toEqualTypeOf<string | undefined>();
       expectTypeOf(event.id).toEqualTypeOf<string>();
       break;
     case 'subscription.renewed':
       expectTypeOf(event.data.current_period_index).toEqualTypeOf<number>();
-      // Absent on events created before the renewal network fee (October 2026): optional.
       expectTypeOf(event.data.network_fee_amount).toEqualTypeOf<string | undefined>();
       expectTypeOf(event.data.total_amount).toEqualTypeOf<string>();
       break;
@@ -39,7 +32,6 @@ export async function narrowsTheVerifiedEvent(): Promise<void> {
       void event.id;
       break;
     default:
-      // Every business event has an id; only the probe (handled above) does not.
       expectTypeOf(event.id).toEqualTypeOf<string>();
   }
 }
@@ -56,12 +48,9 @@ if (isKnownEventType(type)) {
   expectTypeOf(type).toEqualTypeOf<WebhookEventType>();
 }
 
-// Kept for defensive code that handles types newer than this SDK.
 declare const unknownEvent: UnknownWebhookEvent;
 expectTypeOf(unknownEvent.data).toEqualTypeOf<unknown>();
 
-// Card payments (November 2026): the payment says how it was paid, and an event stored before
-// then has no `gateway`/`method` at all, which reads as crypto.
 declare const orderPaid: WebhookEventOf<'order.paid'>;
 
 export function narrowsAnOldOrderEventWithNoMethodAsCrypto(): void {
@@ -82,7 +71,6 @@ export function narrowsAnOldOrderEventWithNoMethodAsCrypto(): void {
     expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
     expectTypeOf(payment.id).toEqualTypeOf<string>();
   }
-  // "card, else crypto" is no longer enough: a PayPal payment is not card and has no signature.
   if (payment.method !== 'card' && payment.id !== null) {
     expectTypeOf(payment.signature).toEqualTypeOf<string | null>();
   }
@@ -90,11 +78,9 @@ export function narrowsAnOldOrderEventWithNoMethodAsCrypto(): void {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
     expectTypeOf(payment.method).toEqualTypeOf<null | undefined>();
   }
-  // The order's currency is not narrowed by the payment (the spec union stays).
   expectTypeOf(orderPaid.data.currency).toEqualTypeOf<'USDC' | 'USD'>();
 }
 
-// An old event's payment with no gateway or method is still a valid crypto payment.
 const oldPayment: WebhookEventMap['order.paid']['payment'] = { id: 'fian_pay_1', signature: 'sig' };
 void oldPayment;
 // @ts-expect-error a card payment has no signature.
@@ -123,7 +109,6 @@ export function narrowsTheSessionEventPayment(): void {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
     expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
   }
-  // The session event keeps the all-null payment (the v1 session has `payment: null` instead).
   if (payment.id === null) expectTypeOf(payment.status).toEqualTypeOf<null | undefined>();
 }
 
@@ -134,17 +119,14 @@ export function narrowsTheSubscriptionEventByMethod(): void {
     expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
     expectTypeOf(data.card).toEqualTypeOf<PaymentCard | null>();
-    // Only a PayPal subscription has PayPal's own subscription id.
     expectTypeOf(data.paypal_subscription_id).toEqualTypeOf<undefined>();
   } else if (data.method === 'paypal') {
     expectTypeOf(data.gateway).toEqualTypeOf<'paypal'>();
     expectTypeOf(data.currency).toEqualTypeOf<'USD'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<null>();
     expectTypeOf(data.card).toEqualTypeOf<null>();
-    // Absent on an older PayPal subscription (made before PayPal ran the billing).
     expectTypeOf(data.paypal_subscription_id).toEqualTypeOf<string | undefined>();
   } else {
-    // `method` is absent on an event stored before card subscriptions: still crypto.
     expectTypeOf(data.method).toEqualTypeOf<'crypto' | undefined>();
     expectTypeOf(data.currency).toEqualTypeOf<'USDC'>();
     expectTypeOf(data.customer.wallet).toEqualTypeOf<string>();
@@ -180,11 +162,9 @@ export function typesTheRefundAndDisputeEvents(): void {
     expectTypeOf(refunded.data.payment.currency).toEqualTypeOf<'USD'>();
   }
   expectTypeOf(refunded.data.refund.gateway).toEqualTypeOf<'solana' | 'stripe' | 'paypal'>();
-  // The event's payment is the v1 payment without `network` (the envelope carries it).
   // @ts-expect-error no network inside the event's payment.
   void refunded.data.payment.network;
   expectTypeOf(disputed.data).toEqualTypeOf<PaymentDisputedEvent>();
-  // A dispute is on a card or a PayPal payment, never a crypto one.
   expectTypeOf(disputed.data.payment.method).toEqualTypeOf<'card' | 'paypal'>();
   expectTypeOf(disputed.data.payment.gateway).toEqualTypeOf<'stripe' | 'paypal'>();
   if (disputed.data.payment.method === 'paypal') {
@@ -209,7 +189,6 @@ expectTypeOf(recorded.data.external_payment_id).toEqualTypeOf<string>();
 declare const refundDue: WebhookEventOf<'transfer.refund_due'>;
 expectTypeOf(refundDue.data).toEqualTypeOf<TransferRefundDueEvent>();
 expectTypeOf(refundDue.data.refund_item.kind).toEqualTypeOf<'overpaid' | 'short' | 'late' | 'duplicate' | 'sol' | 'relay_refund'>();
-// USDC from another network (cross-chain): optional keys, present only on such items.
 expectTypeOf(refundDue.data.refund_item.source_network).toEqualTypeOf<string | undefined>();
 expectTypeOf(refundDue.data.refund_item.source_sender).toEqualTypeOf<string | undefined>();
 expectTypeOf(refundDue.data.refund_item.refund_tx).toEqualTypeOf<string | undefined>();
@@ -220,7 +199,6 @@ expectTypeOf(refundDue.data.payer_email).toEqualTypeOf<string | undefined>();
 // @ts-expect-error a refund_due event has no payment key.
 void refundDue.data.payment;
 
-// Payments made by transfer: `transfer` is optional everywhere, absent on older events.
 expectTypeOf(orderPaid.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
 expectTypeOf(sessionCompleted.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
 expectTypeOf(refunded.data.payment.transfer).toEqualTypeOf<PaymentTransfer | undefined>();
@@ -229,7 +207,6 @@ expectTypeOf(invoicePaid.data.payment.transfer).toEqualTypeOf<PaymentTransfer | 
 expectTypeOf(refunded.data.refund.chain_id).toEqualTypeOf<number | null | undefined>();
 expectTypeOf(refunded.data.refund.signature).toEqualTypeOf<string | null | undefined>();
 
-// sampleEvent's `method` is offered only where the event has that form.
 sampleEvent('order.paid', { method: 'card' });
 sampleEvent('order.paid', { method: 'paypal' });
 sampleEvent('payment.disputed', { method: 'card' });
@@ -246,10 +223,6 @@ sampleEvent('order.paid', { method: 'venmo' });
 declare const anyType: WebhookEventType;
 sampleEvent(anyType, { method: 'card' });
 
-// The way to branch on the rail: `method === 'card'`, then `method === 'paypal'`, then `else`
-// for crypto. Never test `=== 'crypto'`: an event stored before card payments has no `method` key
-// at all, and such a payment is crypto, so it would fall through every branch. And never stop at
-// card-then-else: a PayPal payment would land in the crypto branch with a null signature.
 export function branchesOnCardThenPaypalThenElse(): void {
   const payment = orderPaid.data.payment;
   if (payment.id === null) return;
@@ -259,13 +232,11 @@ export function branchesOnCardThenPaypalThenElse(): void {
     expectTypeOf(payment.signature).toEqualTypeOf<null>();
     expectTypeOf(payment.gateway).toEqualTypeOf<'paypal'>();
   } else {
-    // Crypto, including an old event with no method key.
     expectTypeOf(payment.signature).toEqualTypeOf<string>();
     expectTypeOf(payment.method).toEqualTypeOf<'crypto' | undefined>();
   }
 }
 
-// The old card-then-else rule: the else branch now holds PayPal too, so its signature may be null.
 export function cardThenElseNoLongerMeansCrypto(): void {
   const payment = orderPaid.data.payment;
   if (payment.id === null || payment.method === 'card') return;

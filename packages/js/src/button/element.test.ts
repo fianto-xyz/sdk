@@ -45,7 +45,7 @@ it('posts data-* to the session endpoint, opens checkout and emits fianto:result
   button.click();
   expect(button.getAttribute('aria-busy')).toBe('true');
   expect(button.getAttribute('aria-disabled')).toBe('true');
-  expect(button.disabled).toBe(false); // keeps focus while loading
+  expect(button.disabled).toBe(false);
   await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
   expect(fetchMock).toHaveBeenCalledWith('/api/checkout', expect.objectContaining({ method: 'POST', credentials: 'same-origin', body: '{"plan":"pro"}' }));
   window.dispatchEvent(new MessageEvent('message', { data: { type: MESSAGE_TYPE, session_id: 'fian_cs_1', status: 'succeeded' }, origin: 'https://pay.test', source: popup as unknown as MessageEventSource }));
@@ -85,7 +85,6 @@ it('uses the session property over session-endpoint', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-// D4: a busy click brings the popup back instead of doing nothing or opening a second one.
 it('keeps focus while loading, and a second click focuses the popup instead of opening another', async () => {
   const popup = fakePopup();
   const open = vi.fn(() => popup);
@@ -100,7 +99,6 @@ it('keeps focus while loading, and a second click focuses the popup instead of o
   expect(popup.focus).toHaveBeenCalledOnce();
 });
 
-// F13
 it('picks up a session property set before the element was defined', async () => {
   const popup = fakePopup();
   vi.stubGlobal('open', vi.fn(() => popup));
@@ -116,7 +114,6 @@ it('picks up a session property set before the element was defined', async () =>
   await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalledWith(session.url));
 });
 
-// D1: a checkout window cut off by COOP reads as closed while the payer may still be paying.
 it('on an unreachable popup shows the lost-window message and holds the button before re-enabling', async () => {
   vi.useFakeTimers();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -141,7 +138,7 @@ it('on an unreachable popup shows the lost-window message and holds the button b
 
   await vi.advanceTimersByTimeAsync(6000);
   expect(button.hasAttribute('aria-disabled')).toBe(false);
-  expect(status.textContent).toContain('Check your order status'); // stays until the next attempt
+  expect(status.textContent).toContain('Check your order status');
   popup.closed = false;
   button.click();
   expect(open).toHaveBeenCalledTimes(2);
@@ -165,8 +162,6 @@ it('shows no message when the payer closed the popup', async () => {
   expect(button.hasAttribute('aria-disabled')).toBe(false);
 });
 
-// D3: the route's code picks payer copy; the route's message (written for the merchant) is
-// never shown to the payer, only passed on in fianto:error.
 it.each([
   [409, 'order_already_paid', 'This order has already been paid.'],
   [429, 'rate_limited', 'Checkout is busy right now. Please try again shortly.'],
@@ -203,8 +198,6 @@ it('falls back to logo-only when the label overflows, and back when it fits', ()
   expect(el.shadowRoot!.querySelector('button')!.classList.contains('fianto-plain')).toBe(false);
 });
 
-// The host is display: inline, and ResizeObserver never fires for an inline box: observe the
-// inner button and the container instead, and stop on disconnect.
 it('watches the inner button and its container for resizes, not the inline host', () => {
   const observers: { observed: Element[]; disconnected: boolean }[] = [];
   vi.stubGlobal('ResizeObserver', class {

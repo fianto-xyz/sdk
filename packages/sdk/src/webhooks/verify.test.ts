@@ -1,18 +1,13 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { Webhook } from 'standardwebhooks';
-import { verifyWebhook } from './verify.js';
+import { verifySignedContent, verifyWebhook } from './verify.js';
 import { WebhookVerificationError } from './errors.js';
 
 const secret = `whsec_${randomBytes(32).toString('base64')}`;
 const other = `whsec_${randomBytes(32).toString('base64')}`;
-// The `standardwebhooks` reference library checks its own timestamp tolerance against the
-// real wall clock (hardcoded 5 minutes, no override), so NOW must track actual current time
-// rather than a fixed constant, or the cross-check against it goes stale. Deviation from the
-// brief's literal `1_790_000_000`; see task-5-report.md.
 const NOW = Math.floor(Date.now() / 1000);
 const now = () => NOW * 1000;
 
-// Runs even when the test above it throws, so a stub/spy never leaks into later tests.
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -62,14 +57,12 @@ it('reads headers case-insensitively from a plain object and takes the first of 
   await expect(verifyWebhook(body, upper, { secret, now })).resolves.toBeDefined();
 });
 
-// Review Focus 2: the exact bytes are hashed.
 it('hashes raw bytes, including bytes that are not valid UTF-8', async () => {
   const id = `evt_${'2'.repeat(32)}`;
   const raw = Buffer.concat([Buffer.from(`{"id":"${id}","type":"test.event","timestamp":"t","data":{"message":"`), Buffer.from([0xff, 0xfe]), Buffer.from('"}}')]);
   const headers = { 'webhook-id': id, 'webhook-timestamp': String(NOW), 'webhook-signature': `v1,${sign(secret, id, NOW, raw)}` };
   const event = await verifyWebhook(new Uint8Array(raw), headers, { secret, now });
   expect(event.type).toBe('test.event');
-  // A string round trip of the same bytes changes them, so it must NOT verify:
   expect(await reason(verifyWebhook(raw.toString('utf8'), headers, { secret, now }))).toBe('no_matching_signature');
 });
 
@@ -79,7 +72,6 @@ it('accepts any matching v1 signature during a secret roll, with either secret c
   await expect(verifyWebhook(body, headers, { secret: [other], now })).resolves.toBeDefined();
 });
 
-// Review Focus 3: unknown versions are ignored, never trusted.
 it('ignores unknown signature versions and garbage next to a valid v1', async () => {
   const { body, headers } = signed({ extra: 'v2,AAAA garbage v1,' });
   await expect(verifyWebhook(body, headers, { secret, now })).resolves.toBeDefined();
@@ -130,8 +122,6 @@ it('reads FIANTO_WEBHOOK_SECRET when no secret is passed', async () => {
   vi.stubEnv('FIANTO_WEBHOOK_SECRET', secret);
   const { body, headers } = signed();
   await expect(verifyWebhook(body, headers, { now })).resolves.toBeDefined();
-  // This unstub is load-bearing for the next assertion (proving the fallback stops applying),
-  // not just cleanup — afterEach's unstubAllEnvs() is the safety net for the cleanup case.
   vi.unstubAllEnvs();
   expect(await reason(verifyWebhook(body, headers, { now }))).toBe('invalid_secret');
 });
@@ -191,7 +181,6 @@ it('honours options.now far from the real clock', async () => {
   expect(await reason(verifyWebhook(body, headers, { secret }))).toBe('timestamp_out_of_tolerance');
 });
 
-// C14: a short key or an unbounded tolerance is a configuration mistake, refused outright.
 it('rejects a secret whose key is shorter than 16 bytes and accepts one of exactly 16', async () => {
   const short = `whsec_${randomBytes(15).toString('base64')}`;
   const { body, headers } = signed({ keys: [short] });
@@ -211,7 +200,6 @@ it('refuses a toleranceSeconds outside 1…3600', async () => {
   }
 });
 
-// C2: bounded work per request, whatever the signature header holds.
 it('computes the HMAC once per secret, however many candidates the header carries', async () => {
   const sign = vi.spyOn(crypto.subtle, 'sign');
   const junk = Array.from({ length: 7 }, () => `v1,${randomBytes(32).toString('base64')}`).join(' ');
@@ -263,4 +251,23 @@ describe('network check', () => {
     expect(await reason(verifyWebhook(body, headers, { secret, now, network: 'mainnet' }))).toBe('network_mismatch');
     await expect(verifyWebhook(body, headers, { secret, now, network: 'devnet' })).rejects.toThrow('The webhook event has no network; expected devnet.');
   });
+});
+
+it('compares every byte of every candidate for every key, whatever matches or differs first', async () => {
+  const id = `evt_${'7'.repeat(32)}`;
+  const body = JSON.stringify(envelope(id));
+  const prefix = `${id}.${NOW}.`;
+  const content = new TextEncoder().encode(prefix + body);
+  const mac = new Uint8Array(Buffer.from(sign(secret, id, NOW, body), 'base64'));
+  const reads = [0, 0, 0];
+  const counted = (bytes: Uint8Array, index: number) => new Proxy(bytes, {
+    get(target, property) {
+      if (typeof property === 'string' && /^\d+$/.test(property)) reads[index]! += 1;
+      return Reflect.get(target, property, target);
+    },
+  });
+  const candidates = [counted(mac, 0), counted(mac.map((byte) => byte ^ 0xff), 1), counted(new Uint8Array(32), 2)];
+  const keys = [secret, other].map((key) => new Uint8Array(Buffer.from(key.slice('whsec_'.length), 'base64')));
+  await expect(verifySignedContent(content, prefix.length, { id, timestamp: String(NOW), candidates }, keys)).resolves.toMatchObject({ id });
+  expect(reads).toEqual([64, 64, 64]);
 });

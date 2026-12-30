@@ -34,14 +34,8 @@ export const STATUS_TEXT: Record<ButtonLocale, Record<StatusTextKey, string>> = 
     payment_in_progress: 'A payment for this order may already be in progress.',
     already_paid: 'This order has already been paid.',
     busy: 'Checkout is busy right now. Please try again shortly.',
-    // `closed` is unknown: never say whether anything was charged.
     lost: 'Lost track of the checkout window. Check your order status before trying again.',
-    // Retrying with the same terms cannot succeed here (order_session_mismatch): the page
-    // itself needs to rebuild the checkout terms, so "try again" alone would be false comfort.
     mismatch: 'This checkout changed — reload the page and try again.',
-    // plan_limit_reached, order_id_in_use, price_ended, product_ended, subscriptions_paused,
-    // payment_method_unavailable:
-    // conditions the payer cannot fix by retrying — stay neutral, never promise a retry will work.
     unavailable: "Checkout isn't available right now.",
     generic: 'Checkout could not be started. Please try again.',
   },
@@ -64,8 +58,6 @@ const ERROR_KEYS: Readonly<Record<string, StatusTextKey>> = {
   session_not_reissuable: 'busy',
   checkout_busy: 'busy',
   service_busy: 'busy',
-  // Defensive: createCheckoutHandler never answers it today (only the payer's build does), but a
-  // route of your own might pass it on.
   subscription_preparing: 'busy',
   order_session_mismatch: 'mismatch',
   plan_limit_reached: 'unavailable',
@@ -73,7 +65,6 @@ const ERROR_KEYS: Readonly<Record<string, StatusTextKey>> = {
   price_ended: 'unavailable',
   product_ended: 'unavailable',
   subscriptions_paused: 'unavailable',
-  // A checkout without crypto that no card or PayPal can serve: retrying with the same params never helps.
   payment_method_unavailable: 'unavailable',
 };
 

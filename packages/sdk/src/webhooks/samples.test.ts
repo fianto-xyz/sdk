@@ -7,7 +7,6 @@ import { sampleEvent, sampleVerificationEvent } from './samples.js';
 
 const spec = JSON.parse(readFileSync(new URL('../../../../spec/openapi.json', import.meta.url), 'utf8'));
 
-// Strict like the backend's contract test: no field the schema does not declare.
 function strict(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(strict);
   if (!schema || typeof schema !== 'object') return schema;
@@ -32,12 +31,7 @@ it.each(WEBHOOK_EVENT_TYPES)('%s validates against the documented envelope', (ty
   expect(event.type).toBe(type);
 });
 
-// A key the spec marks "Absent on events created before …" is one today's backend always sends,
-// so a sample (which stands for today's event) must carry it too (I2). Keys that are optional for
-// another reason (`failure`, `period`, `duplicate.gateway`) depend on the event and stay optional.
-// The sentence can stand alone or end a longer description (`payment.refunded`'s refund keys).
 const PRE_DEPLOY = /(^|\. )Absent on events created before /;
-// `refund_wallet` says the same, but only a `relay_refund` item has it, so it stays optional.
 const CONDITIONAL = new Set(['refund_wallet']);
 function today(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(today);
@@ -66,7 +60,6 @@ function validateToday(type: string, event: unknown): void {
   expect(validate(event), `${type}: ${JSON.stringify(validate.errors)}`).toBe(true);
 }
 
-// The types with a card sample; each has a PayPal sample too (an expired order has neither).
 const CARD_TYPES = [
   'checkout.session.completed', 'checkout.session.expired', 'checkout.session.canceled',
   'order.paid', 'order.duplicate_payment', 'payment.refunded', 'payment.disputed',
@@ -170,7 +163,6 @@ it('builds PayPal samples', () => {
   }
   const refund = sampleEvent('payment.refunded', { method: 'paypal' }).data.refund;
   expect(refund).toMatchObject({ gateway: 'paypal', status: 'succeeded' });
-  // A PayPal refund's id is a UUID, not a `fian_ref_` id.
   expect(refund.id).toMatch(UUID);
   const dispute = sampleEvent('payment.disputed', { method: 'paypal' }).data.dispute;
   expect(dispute.id.startsWith('fian_ppd_')).toBe(true);
@@ -185,10 +177,8 @@ it('builds PayPal samples', () => {
   }
   expect(sampleEvent('subscription.renewed', { method: 'paypal' }).data.period).toMatchObject({ amount_due: '25000000', fee_due: '0', network_fee_due: '0' });
   expect(sampleEvent('subscription.payment_failed', { method: 'paypal' }).data.failure?.reason).toBe('CARD_DECLINED');
-  // PayPal runs the retries of a PayPal subscription: its past_due names no Fianto failure.
   expect(sampleEvent('subscription.past_due', { method: 'paypal' }).data.failure).toBeUndefined();
   expect(sampleEvent('subscription.past_due', { method: 'card' }).data.failure?.reason).toBe('CARD_DECLINED');
-  // PayPal's own subscription id is on a PayPal subscription only.
   expect(sampleEvent('subscription.created', { method: 'paypal' }).data.paypal_subscription_id).toBe('I-SAMPLE0000000');
   expect('paypal_subscription_id' in sampleEvent('subscription.created', { method: 'card' }).data).toBe(false);
   expect('paypal_subscription_id' in sampleEvent('subscription.created').data).toBe(false);
@@ -212,7 +202,6 @@ it('refuses a method the event type has no sample for', () => {
     // @ts-expect-error no payment method on these events.
     expect(() => sampleEvent(type, { method: 'card' }), type).toThrow(FiantoError);
   }
-  // `method: 'crypto'` is the default, so it is accepted wherever a sample exists without one.
   expect(sampleEvent('order.expired', { method: 'crypto' })).toEqual(sampleEvent('order.expired'));
 });
 
@@ -228,7 +217,6 @@ it('builds a transfer.refund_due sample for one refund item', () => {
     refund_item: { id: 'fian_tri_sample', kind: 'overpaid', amount: '2000000', created_at: '2026-09-28T10:00:00.000Z' },
     checkout_session_id: 'fian_cs_sample', order_id: 'sample_order_1001', payer_email: 'payer@example.com',
   });
-  // A `sol` item counts lamports, and a payer who gave no email has no payer_email key: both still match the schema.
   const sol = sampleEvent('transfer.refund_due', { data: { refund_item: { ...data.refund_item, kind: 'sol', amount: '2039280' } } });
   validateToday('transfer.refund_due', sol);
   const { payer_email: _omitted, ...noEmail } = sol.data;
@@ -256,9 +244,6 @@ it('builds the verification probe without an id', () => {
   expect(sampleVerificationEvent('abc')).toEqual({ type: 'endpoint.verification', timestamp: expect.any(String), network: 'mainnet', data: { challenge: 'abc' } });
 });
 
-// The network fee (October 2026): every subscription charge, the first included, and (since
-// 29 October 2026) every one-time payment is price + Fianto fee + network fee, and `total_amount`
-// includes it.
 it('puts the network fee inside every subscription, session and order total', () => {
   const total = (d: { amount: string; fee_amount: string; network_fee_amount?: string }) =>
     BigInt(d.amount) + BigInt(d.fee_amount) + BigInt(d.network_fee_amount ?? '0');
@@ -302,7 +287,6 @@ it('still validates an order event stored before one-time payments carried the n
   }
 });
 
-// USDC sent by transfer, from another network (December 2026). There is no sample of it: a test passes its own `payment`.
 const TRANSFER: PaymentTransfer = {
   sent_amount: '10160000', delivery_fee_amount: '50000', extra_amount: '0',
   sends: [{
@@ -334,4 +318,31 @@ it('gives a refund sample every key of today, with the network it was sent on', 
   for (const method of ['card', 'paypal'] as const) {
     expect(sampleEvent('payment.refunded', { method }).data.refund, method).toMatchObject({ signature: null, chain_id: null });
   }
+});
+
+it('marks every id a real backend could match as a sample, for every type and method', () => {
+  const fields = (value: unknown): [string, unknown][] => (value && typeof value === 'object'
+    ? Object.entries(value).flatMap(([key, inner]) => [[key, inner] as [string, unknown], ...fields(inner)])
+    : []);
+  let orderIds = 0;
+  for (const type of WEBHOOK_EVENT_TYPES) {
+    for (const method of [undefined, 'crypto', 'card', 'paypal'] as const) {
+      let event: { id: string; data: unknown };
+      try {
+        event = sampleEvent(type, { method } as never);
+      } catch (error) {
+        expect(error).toBeInstanceOf(FiantoError);
+        continue;
+      }
+      expect(event.id).toBe(`evt_${'0'.repeat(31)}1`);
+      for (const [key, value] of fields(event.data)) {
+        if (key === 'order_id' && value !== null) {
+          orderIds += 1;
+          expect(value, `${type} ${method}`).toMatch(/^sample_/);
+        }
+        if (typeof value === 'string' && value.startsWith('fian_')) expect(value, `${type} ${method} ${key}`).toContain('sample');
+      }
+    }
+  }
+  expect(orderIds).toBeGreaterThan(20);
 });

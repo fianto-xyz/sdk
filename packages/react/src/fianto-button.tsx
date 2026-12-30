@@ -17,8 +17,6 @@ export interface FiantoButtonProps extends ButtonOptions {
 
 const ERROR_DISPLAY_MS = 6000;
 
-// useLayoutEffect on the client (checks overflow before paint); useEffect on the server, where
-// neither runs, so SSR never touches the DOM.
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
@@ -30,11 +28,6 @@ export const FiantoButton = forwardRef<HTMLButtonElement, FiantoButtonProps>(fun
   { session, fallback, onResult, onError, className, style, theme, label, shape, size, locale, loading, disabled },
   ref,
 ) {
-  // `locale` resolves only from the explicit prop during render — never from `navigator`, which
-  // differs between the server and a non-English browser and would otherwise mismatch React's
-  // hydration check. Once mounted, an effect adopts the navigator-derived locale into state (only
-  // when no `locale` prop was given), so the button settles into the visitor's language on the
-  // client without ever touching `navigator` during render itself.
   const [autoLocale, setAutoLocale] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (locale === undefined && typeof navigator !== 'undefined') setAutoLocale(navigator.language);
@@ -42,9 +35,7 @@ export const FiantoButton = forwardRef<HTMLButtonElement, FiantoButtonProps>(fun
 
   const resolved = resolveButtonOptions({ theme, label, shape, size, locale, loading, disabled }, autoLocale);
   const { open, focus, status, result, error } = useCheckout({ session, fallback });
-  // A key into button-core's payer copy, never an error's own message (written for the merchant).
   const [statusKey, setStatusKey] = useState<StatusTextKey | null>(null);
-  // The checkout window was lost (result unknown): hold the button while the payer reads why.
   const [held, setHeld] = useState(false);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastResult = useRef<CheckoutResult | null>(null);
@@ -65,21 +56,16 @@ export const FiantoButton = forwardRef<HTMLButtonElement, FiantoButtonProps>(fun
     if (key) {
       statusTimer.current = setTimeout(() => {
         statusTimer.current = undefined;
-        // A lost-window message stays until the next attempt; only the hold ends.
         if (hold) setHeld(false);
         else setStatusKey(null);
       }, ERROR_DISPLAY_MS);
     }
   };
 
-  // A fresh open() clears any text left over from a previous attempt.
   useEffect(() => {
     if (status === 'open') showStatus(null);
   }, [status]);
 
-  // Fire the callbacks as a side effect of the hook's state settling (not inline in the click
-  // handler's `.then`), so a stale closure over `onResult`/`onError` can never fire twice for the
-  // same settle and a re-render always sees the latest callback props.
   useEffect(() => {
     if (result && result !== lastResult.current) {
       lastResult.current = result;
@@ -99,7 +85,6 @@ export const FiantoButton = forwardRef<HTMLButtonElement, FiantoButtonProps>(fun
   const buttonRef = useRef<HTMLButtonElement>(null);
   useImperativeHandle(ref, () => buttonRef.current as HTMLButtonElement, []);
 
-  // Every render: React rewrites className (dropping fianto-plain) when props change.
   useIsomorphicLayoutEffect(() => {
     if (buttonRef.current) applyOverflowFallback(buttonRef.current);
   });
@@ -113,9 +98,7 @@ export const FiantoButton = forwardRef<HTMLButtonElement, FiantoButtonProps>(fun
   const resolvedClassName = className ? `${buttonClassName(resolved)} ${className}` : buttonClassName(resolved);
 
   const handleClick = (): void => {
-    // Loading keeps the button focusable (aria-disabled, not native disabled), so guard here.
     if (resolved.disabled) return;
-    // Busy: the popup may have gone behind the page. Bring it back rather than open another.
     if (busy) {
       focus();
       return;

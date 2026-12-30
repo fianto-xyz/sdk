@@ -42,16 +42,14 @@ function block(selector: string): string {
 
 const PAGES = ['#FFFFFF', '#F5F5F7', '#808080', '#121212', '#000000', '#0B0B10', '#0002F8'];
 
-// D5: one tone of the two-tone ring reaches 3:1 on light, mid and dark page backgrounds.
 it.each(PAGES)('keeps the focus ring at 3:1 or more on a %s page', (page) => {
   const focus = block('.fianto-button:focus-visible');
   const outline = /outline: 2px solid var\(--fianto-button-focus-ring, (#[0-9A-F]{6})\)/.exec(focus)![1]!;
   const inner = /box-shadow: 0 0 0 2px (#[0-9A-F]{6})/.exec(focus)![1]!;
-  expect(focus).toContain('outline-offset: 2px'); // the inner tone fills exactly the offset gap
+  expect(focus).toContain('outline-offset: 2px');
   expect(Math.max(contrast(outline, page), contrast(inner, page))).toBeGreaterThanOrEqual(3);
 });
 
-// D9: the dark button (and auto in dark mode) keeps a visible edge on a dark page.
 it('gives the dark and auto-dark themes an edge of 3:1 on a black page', () => {
   const dark = /border: 1px solid (#[0-9A-F]{6})/.exec(block('.fianto-button.fianto-theme-dark'))![1]!;
   expect(contrast(dark, '#000000')).toBeGreaterThanOrEqual(3);
@@ -61,7 +59,6 @@ it('gives the dark and auto-dark themes an edge of 3:1 on a black page', () => {
   expect(autoDark).toContain(`border: 1px solid ${dark}`);
 });
 
-// D6: an empty live region stays in the accessibility tree (visually hidden, never display:none).
 it('keeps the empty status region rendered, only visually hidden', () => {
   expect(BUTTON_CSS).not.toMatch(/\.fianto-status[^{]*\{[^}]*display:\s*none/);
   const style = document.createElement('style');

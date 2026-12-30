@@ -27,7 +27,6 @@ const SECRET_PREFIX = 'whsec_';
 const MIN_KEY_BYTES = 16;
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const MAX_TOLERANCE_SECONDS = 3600;
-/** C2: bounds the work an unauthenticated request can cause, whatever its signature header holds. */
 const MAX_SIGNATURE_HEADER_LENGTH = 4096;
 const MAX_CANDIDATES = 8;
 const MAC_BYTES = 32;
@@ -110,7 +109,6 @@ export function signedPrefix(signed: SignedHeaders): Uint8Array {
   return encoder.encode(`${signed.id}.${signed.timestamp}.`);
 }
 
-/** Constant-time for two 32-byte MACs: every byte is compared, whatever differs first. */
 function sameMac(a: Uint8Array, b: Uint8Array): boolean {
   let diff = 0;
   for (let i = 0; i < MAC_BYTES; i++) diff |= a[i]! ^ b[i]!;
@@ -164,7 +162,6 @@ export function assertNetwork(event: WebhookEvent, expected: Network | undefined
   if (actual !== expected) throw new WebhookVerificationError('network_mismatch', `The webhook did not come from ${expected}.`);
 }
 
-/** One buffer holding `prefix` then `body`: the only copy of the body verification makes. */
 function signedContent(prefix: Uint8Array, body: string | Uint8Array | ArrayBuffer): Uint8Array<ArrayBuffer> {
   const bytes = typeof body === 'string' ? encoder.encode(body) : body instanceof Uint8Array ? body : new Uint8Array(body);
   const content = new Uint8Array(prefix.length + bytes.length);

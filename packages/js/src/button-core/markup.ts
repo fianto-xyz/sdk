@@ -19,12 +19,6 @@ function boxSize(viewBox: string): { width: number; height: number } {
 const mark = boxSize(MARK_VIEWBOX);
 const word = boxSize(WORDMARK_VIEWBOX);
 
-// The mark and the wordmark are unrelated coordinate systems: a viewBox-scaled icon and an
-// outlined font at its own design units. Scale them into one canvas using the icon-size :
-// text-size ratio from merchant-frontend/src/components/ui/logo.tsx (a 24px mark next to 22px,
-// 600-weight text) and the wordmark's units-per-em (1000, from its WORDMARK_VIEWBOX height being
-// generated at that scale), applied on top of the mark's own viewBox size — so the combined SVG
-// stays a fixed, resolution-independent ratio with no per-render layout work.
 const ICON_PX = 24;
 const TEXT_PX = 22;
 const GAP_PX = 10;

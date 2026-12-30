@@ -9,10 +9,6 @@ afterEach(() => {
 });
 
 it('hydrates without a locale mismatch, then adopts the navigator locale after mount', async () => {
-  // The server never sees `navigator`, so it always renders the `en` default when no `locale`
-  // prop is given. Stubbing `navigator.language` to `vi-VN` *before* the first client render
-  // proves the component doesn't read it during that render either — only React itself would
-  // complain (via console.error) if the client's first render disagreed with the server's.
   const languageSpy = vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('vi-VN');
   const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -30,7 +26,6 @@ it('hydrates without a locale mismatch, then adopts the navigator locale after m
 
   expect(errorSpy).not.toHaveBeenCalled();
 
-  // After the post-mount effect adopts navigator.language, the button re-renders in Vietnamese.
   const button = container.querySelector('button')!;
   expect(button.getAttribute('aria-label')).toBe('Thanh toán với fianto');
 

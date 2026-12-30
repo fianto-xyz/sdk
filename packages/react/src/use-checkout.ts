@@ -38,8 +38,6 @@ export interface UseCheckoutResult {
  * while the newer checkout is open.
  */
 export function useCheckout(options: UseCheckoutOptions): UseCheckoutResult {
-  // A ref, not a dependency: `open`'s identity stays stable across renders while always reading
-  // the latest `session`/`fallback` at call time.
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const latest = useRef(0);
@@ -54,8 +52,6 @@ export function useCheckout(options: UseCheckoutOptions): UseCheckoutResult {
     setResult(null);
     setError(null);
     const { session, fallback } = optionsRef.current;
-    // No `await` above this line: `openCheckout` (and the `window.open` inside it) runs
-    // synchronously within the caller's event handler, so the popup blocker allows it.
     return openCheckout({ session, fallback }).then(
       (value) => {
         if (call === latest.current) {

@@ -6,7 +6,6 @@ import { UsageError } from '../config.js';
 import { isLoopbackUrl } from '../loopback.js';
 import type { Deps } from '../main.js';
 
-/** evt_<32 hex>, same shape `@fianto/sdk/webhooks`' own `signWebhook` falls back to. */
 function freshEventId(): string {
   return `evt_${crypto.randomUUID().replaceAll('-', '')}`;
 }
@@ -51,9 +50,6 @@ export async function trigger(
     throw new UsageError(`Unknown event type: ${type}. Known types: ${WEBHOOK_EVENT_TYPES.join(', ')}`);
   }
 
-  // Built first, before any request: a --method the type has no sample for (test.event, an
-  // invoice event, transfer.refund_due, order.expired by card or PayPal, payment.disputed by crypto) is a usage error on every
-  // path, the API one included.
   let event: ReturnType<typeof sampleEvent>;
   try {
     event = sampleEvent(type, { id: freshEventId(), network: options.network ?? 'mainnet', method: options.method });
@@ -79,14 +75,7 @@ export async function trigger(
     if (options.secretFromEnv) {
       deps.output.err('Warning: signing with the webhook secret from the environment (FIANTO_WEBHOOK_SECRET).');
     }
-    // A fresh id per trigger: `sampleEvent` alone always returns the same evt_000…1 id (it's
-    // deterministic on purpose, for the SDK's own tests), so a handler that dedupes on event.id
-    // would treat every trigger after the first as a repeat delivery and silently ignore it.
     const { body, headers } = await signWebhook({ event, secret: options.secret });
-    // redirect: 'manual' — a loopback endpoint answering 307/308 must not carry the signed
-    // sample off-host to wherever Location points; that would defeat the loopback check above.
-    // fetch turns any redirect response into an opaque one (status 0) instead of following it,
-    // which `!response.ok` below already treats as a failure.
     const response = await deps.fetch(options.forwardTo, { method: 'POST', headers, body, redirect: 'manual' });
     deps.output.out(`→ ${response.status} ${type} (local ${RAIL_WORD[sampleRail(event, options.method)]}sample)`);
     if (!response.ok) {
@@ -104,14 +93,8 @@ export async function trigger(
   throw new UsageError(`Only test.event can be sent by fianto. Pass --forward-to <url> to send a local ${type} sample.`);
 }
 
-/** The word the status line puts before "sample" for each rail. */
 const RAIL_WORD = { crypto: '', card: 'card ', paypal: 'PayPal ' } as const;
 
-/**
- * The rail of the built sample. `--method` says it when given. Without it, it is read from the
- * event, so a default card sample (`payment.disputed`) says card too: the payment's, or a
- * subscription's, `method`.
- */
 function sampleRail(event: { data: unknown }, method: TriggerOptions['method']): keyof typeof RAIL_WORD {
   if (method !== undefined) return method;
   const data = event.data as { method?: unknown; payment?: { method?: unknown } } | null;

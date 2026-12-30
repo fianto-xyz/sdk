@@ -1,20 +1,10 @@
 import type { ErrorCode } from '../generated/error-codes.js';
-// Type only (erased at runtime), so no import cycle with amounts.ts, which extends FiantoError.
 import type { AmountError, UsdcError } from '../amounts.js';
 import type { RefundStatusError } from '../webhooks/errors.js';
 
-/**
- * A well-known symbol (via `Symbol.for`, the global symbol registry) that every `FiantoError`
- * carries. `isFiantoError`/`isAPIError` check this brand instead of `instanceof` so error
- * detection survives a dual-package install (two copies of `@fianto/sdk` — ESM+CJS, or two
- * versions in a monorepo): `instanceof` fails across copies because each copy has its own
- * `FiantoError` constructor/prototype, but `Symbol.for` always returns the same symbol.
- */
 const BRAND = Symbol.for('fianto.error');
 
 function hasBrand(value: unknown): value is FiantoError {
-  // `instanceof Error` (the realm-global built-in, not our own `FiantoError`) is what keeps this
-  // from mistaking an unrelated tagged object for a real error, while still crossing package copies.
   return value instanceof Error && (value as unknown as Record<PropertyKey, unknown>)[BRAND] === true;
 }
 

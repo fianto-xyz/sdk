@@ -16,6 +16,5 @@ export function showLoading(popup: Window): void {
     p.setAttribute('style', 'font:16px system-ui,sans-serif;text-align:center;margin-top:40vh;color:#444');
     doc.body.replaceChildren(p);
   } catch {
-    // A reused popup already on the checkout origin is cross-origin: nothing to write, nothing lost.
   }
 }

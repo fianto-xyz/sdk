@@ -19,8 +19,6 @@ const ROOT = process.cwd();
 const OUT_DIR = join(ROOT, '.check-docs');
 const FENCE = /```(ts|tsx)( no-check)?\n([\s\S]*?)```/g;
 
-// Type-only deps some snippets' imports need, borrowed from whichever workspace package already
-// has them installed (same source `scripts/check-consumers.mjs` uses).
 const PEER_TYPE_DEPS = [
   { from: 'packages/react/node_modules/react', as: 'react' },
   { from: 'packages/react/node_modules/@types/react', as: '@types/react' },
@@ -29,7 +27,6 @@ const PEER_TYPE_DEPS = [
   { from: 'packages/express/node_modules/@types/express', as: '@types/express' },
 ];
 
-/** Every README.md in the workspace, skipping node_modules, dist and the scratch dir itself. */
 function findReadmes(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     if (entry === 'node_modules' || entry === 'dist' || entry === '.check-docs' || entry.startsWith('.git')) continue;
@@ -54,10 +51,6 @@ function symlink(from, to) {
 rmSync(OUT_DIR, { recursive: true, force: true });
 mkdirSync(OUT_DIR, { recursive: true });
 
-// Every published `packages/<name>` (has a `check` script, i.e. it's `publint`/`attw`-checked —
-// the same filter `check:packages`/`check-consumers.mjs` use) is its own package's real source,
-// symlinked in as `@fianto/<name>` — module resolution then works exactly like a real consumer's
-// (or another workspace package's) `node_modules/@fianto/<name>` symlink would.
 for (const name of readdirSync(join(ROOT, 'packages'))) {
   const pkgJsonPath = join(ROOT, 'packages', name, 'package.json');
   if (!existsSync(pkgJsonPath)) continue;
@@ -87,11 +80,6 @@ for (const readme of readmes) {
     }
     const ext = lang === 'tsx' ? 'tsx' : 'ts';
     const name = `${slug(readme)}-${index}.${ext}`;
-    // Every block is wrapped as its own module (the brief's wording), whether or not it happens
-    // to carry an import/export of its own — otherwise a block with neither (e.g. a bare
-    // `for await`/top-level `await`) fails with "await expressions are only allowed at the top
-    // level of a file when that file is a module" for a reason that has nothing to do with the
-    // snippet actually being wrong.
     writeFileSync(join(OUT_DIR, name), `export {};\n${body}`);
     files.push(name);
   }

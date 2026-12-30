@@ -1,4 +1,3 @@
-// Type-level checks only (see `core/errors.test-d.ts` for why this is a `*.test-d.ts` file).
 import { expectTypeOf } from 'vitest';
 import { money } from './amounts.js';
 import type { Currency, Payment } from './types.js';
@@ -6,8 +5,6 @@ import type { Currency, Payment } from './types.js';
 declare const payment: Payment;
 declare const fromDb: string;
 
-// `Currency` autocompletes the two values the SDK formats, yet still takes any string (a value
-// read back from your own database); an unknown one throws AmountError at runtime.
 expectTypeOf<'USDC'>().toExtend<Currency>();
 expectTypeOf<'USD'>().toExtend<Currency>();
 expectTypeOf<string>().toExtend<Currency>();

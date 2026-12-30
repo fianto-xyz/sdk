@@ -12,7 +12,6 @@ export interface TailOptions {
   intervalMs: number;
 }
 
-/** Forwarded ids are kept for dedup up to this many; the oldest is dropped first. */
 const MAX_SEEN = 10_000;
 
 function remember(seen: Set<string>, id: string): void {
@@ -23,10 +22,7 @@ function remember(seen: Set<string>, id: string): void {
   }
 }
 
-/** What fianto actually delivers: `id`, `type`, `timestamp`, `network`, `data` — `object` is list/retrieve-only (A6). */
 function toDeliveryEnvelope(event: FiantoEvent): { id: string; type: string; timestamp: string; network?: string; data: unknown } {
-  // `network` rides exactly as the API returned it, between `timestamp` and `data` like the
-  // backend envelope; an item without one (an older backend) is forwarded without, never invented.
   const network = (event as { network?: string }).network;
   return {
     id: event.id,
@@ -50,9 +46,6 @@ async function forwardEvent(
     const elapsedMs = deps.now() - startedAt;
     deps.output.out(`→ ${response.status} ${event.type} ${event.id} ${elapsedMs}ms`);
   } catch (error) {
-    // A dropped connection or refused socket: the local dev server isn't up (yet). Keep polling —
-    // this is a convenience relay for local development, not a delivery guarantee, so a failed
-    // forward is logged and the event is still marked seen rather than retried forever.
     const message = error instanceof Error ? error.message : String(error);
     deps.output.out(`✗ ${event.type} ${event.id} ${message}`);
   }
@@ -89,25 +82,15 @@ export async function eventsTail(
 
   while (!deps.signal?.aborted) {
     const candidates: FiantoEvent[] = [];
-    // Scoped to this poll only: `seen` (forwarded-ever) isn't updated until a candidate actually
-    // forwards, below, so without this a page that keeps returning the same items — e.g. a
-    // next_cursor that never actually advances — would look "fresh" forever and this poll would
-    // never stop paging or stop growing `candidates`.
     const gathered = new Set<string>();
     let cursor: string | undefined;
     let pollFailed = false;
 
-    // v1/events pages newest-first. Keep following next_cursor while a page still adds events
-    // this poll hasn't forwarded yet, so a burst bigger than one page (100 events) is never
-    // silently dropped (A6). Stop as soon as a page adds nothing new — everything past it is
-    // guaranteed either already forwarded, already gathered this poll, or older than --since —
-    // or the pages run out.
     for (;;) {
       let page: Awaited<ReturnType<Fianto['events']['list']>>;
       try {
         page = await client.events.list({ limit: 100, type: options.type, cursor });
       } catch (error) {
-        // A transient API or network failure must not end the tail: log it and poll again later.
         const message = error instanceof Error ? error.message : String(error);
         deps.output.out(`✗ poll failed: ${message}`);
         pollFailed = true;
@@ -125,8 +108,6 @@ export async function eventsTail(
     if (!pollFailed) {
       candidates.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
       for (const event of candidates) {
-        // Ctrl-C: forwards are sequential, so whichever one is already in flight always
-        // finishes, but nothing else already gathered for this poll goes out after that.
         if (deps.signal?.aborted) break;
         await forwardEvent(event, options.secret, options.forwardTo, deps);
         remember(seen, event.id);

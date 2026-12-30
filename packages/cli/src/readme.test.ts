@@ -1,4 +1,3 @@
-// The CLI README documents every trigger flag, and the status line a card sample prints.
 import { readFileSync } from 'node:fs';
 
 const README = readFileSync(new URL('../README.md', import.meta.url), 'utf8');

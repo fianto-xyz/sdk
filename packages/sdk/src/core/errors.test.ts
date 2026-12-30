@@ -112,9 +112,6 @@ it('AbortError carries the abort reason as cause and a stable code', () => {
   expect(error.cause).toBe(reason);
 });
 
-// NetworkErrorOptions stopped extending the ambient `ErrorOptions` lib type (it now declares its
-// own `cause?: unknown`) so the field never leaks into the published .d.ts. `cause` must still
-// reach the underlying `Error` exactly as before.
 it('ConnectionError and TimeoutError still pass cause through to the underlying Error', () => {
   const cause = new Error('ECONNRESET');
   const connection = new ConnectionError('down', { cause, requestId: 'req_1', idempotencyKey: 'idem_1' });
@@ -127,9 +124,6 @@ it('ConnectionError and TimeoutError still pass cause through to the underlying 
   expect(timeout.requestId).toBe('req_2');
 });
 
-// F4/B8: `instanceof FiantoError` must recognise an error minted by a *different* copy of this
-// module (simulated here by an object with the same brand but a foreign prototype), the way a
-// dual ESM/CJS install or two versions in a monorepo would produce one.
 it('instanceof FiantoError recognises a brand from a different copy of this module', () => {
   class OtherCopyError extends Error {}
   const foreign = Object.assign(new OtherCopyError('from another copy'), { [Symbol.for('fianto.error')]: true });

@@ -15,7 +15,7 @@ for (const name of readdirSync('packages')) {
   try {
     source = readFileSync(versionPath, 'utf8');
   } catch {
-    continue; // most packages have no hand-kept version.ts — nothing to sync
+    continue;
   }
   if (!VERSION_LINE.test(source)) {
     console.error(`${versionPath} exists but doesn't match "export const VERSION = '...';" — update this script.`);

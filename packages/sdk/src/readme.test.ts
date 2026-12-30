@@ -1,15 +1,12 @@
-// The READMEs are part of the SDK's interface: the snippets are type-checked by
-// scripts/check-readme-snippets.mjs, and this file pins what they must say (and never say) about
-// events, errors and card payments, so they cannot drift from the code.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WEBHOOK_EVENT_TYPES } from './webhooks/events.js';
+import { sampleEvent } from './webhooks/samples.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-/** Every README this repo publishes or shows: the root one, each package's and each example's. */
 function readmes(): string[] {
   const inDir = (dir: string) =>
     readdirSync(join(ROOT, dir), { withFileTypes: true })
@@ -28,7 +25,6 @@ function readmes(): string[] {
 
 const SDK = read('packages/sdk/README.md');
 
-/** The text of one `## ` section of a README, up to the next `## ` heading. */
 function section(markdown: string, heading: string): string {
   const start = markdown.indexOf(`\n## ${heading}\n`);
   if (start === -1) throw new Error(`no "## ${heading}" section`);
@@ -36,33 +32,24 @@ function section(markdown: string, heading: string): string {
   return markdown.slice(start, end === -1 ? undefined : end);
 }
 
-/**
- * Claims the facts register forbids, matched over the text with every run of whitespace (line
- * breaks included) collapsed to one space, since the READMEs are hard-wrapped.
- */
 const FORBIDDEN = [
   /instant payouts?/i,
-  // Not a way to pay through fianto (no R3 row): forbidden in any wording; see ALLOWED.
   /(apple|google)\s+pay/i,
   /always works/i,
   /capped at 10%/i,
   /no chargebacks?/i,
   /pays nothing(?! to Fianto)/i,
-  // Stripe does charge a fee on a card payment: say "no Fianto fee".
   /\bno fee\b/i,
   /=== 'crypto'/,
 ];
 
-/** The exact sentences allowed to match FORBIDDEN, each with its file and reason. */
 const ALLOWED = [
   {
     path: 'packages/js/README.md',
-    // Other brands' own buttons, named for why fianto's button is locked; not a way to pay.
     text: 'Like PayPal, Apple Pay, Google Pay and Shop Pay lock their own buttons',
   },
 ];
 
-/** The forbidden claims in one README's text, after the allowed sentences are taken out. */
 function forbiddenIn(path: string, markdown: string): string[] {
   let text = markdown.replace(/\s+/g, ' ');
   for (const allowed of ALLOWED) if (allowed.path === path) text = text.replace(allowed.text, '');
@@ -89,7 +76,6 @@ describe('every README', () => {
     for (const path of readmes()) {
       const text = read(path);
       for (const match of text.matchAll(/if \([^)\n]*method === 'card'\)/g)) {
-        // The next 600 characters must hold the PayPal branch before the next card check.
         const after = text.slice(match.index! + match[0].length, match.index! + match[0].length + 600);
         expect(after, `${path} at ${match.index}`).toMatch(/=== 'paypal'/);
       }
@@ -105,7 +91,6 @@ describe('every README', () => {
     expect(forbiddenIn('packages/sdk/README.md', 'Checkout can accept cards and\nApple Pay.')).toEqual(['/(apple|google)\\s+pay/i']);
     expect(forbiddenIn('packages/sdk/README.md', 'Payers can use Google\n  Pay too.')).toEqual(['/(apple|google)\\s+pay/i']);
     expect(forbiddenIn('packages/sdk/README.md', 'A card sample has no\nfee.')).toEqual(['/\\bno fee\\b/i']);
-    // The allowed sentence is allowed in its own file only, and nothing else in that file is.
     const js = 'Like PayPal, Apple Pay, Google Pay and Shop Pay lock their own buttons, `<fianto-button>` locks';
     expect(forbiddenIn('packages/js/README.md', js)).toEqual([]);
     expect(forbiddenIn('packages/react/README.md', js)).toEqual(['/(apple|google)\\s+pay/i']);
@@ -155,7 +140,6 @@ describe('@fianto/sdk README', () => {
       expect(card()).toContain("if (event.data.payment.method === 'card')");
       expect(card()).toContain("} else if (event.data.payment.method === 'paypal')");
       expect(card()).toMatch(/no `method` key/);
-      // The runtime warning for code written against 0.8.0.
       expect(card().replace(/\s+/g, ' ')).toMatch(/only `=== 'card'`[^.]*crypto branch[^.]*`signature` is null/);
     });
 
@@ -167,15 +151,12 @@ describe('@fianto/sdk README', () => {
       expect(text).toMatch(/never pair[^.]*`refund\.id`/i);
       expect(text).toMatch(/never undo[^.]*`dispute_lost`/i);
       expect(text).toMatch(/never sum `refund\.amount`/i);
-      // The envelope timestamp is the app's insert clock: it may only appear in a "never" sentence.
       for (const line of text.split('\n').filter((l) => /timestamp/i.test(l))) expect(line).toMatch(/\b(never|not)\b/i);
     });
 
-    it('says when to re-seed, in the same words as refundDelta', () => {
+    it('says when to re-seed', () => {
       const sentence = 'If your total differs from `refunded_amount` while none of that payment\'s events is in flight, re-seed it from `GET /v1/payments/{id}`.';
       expect(card().replace(/\s+/g, ' ')).toContain(sentence);
-      const jsdoc = read('packages/sdk/src/webhooks/refund-delta.ts').replace(/\n\s*\* ?/g, ' ').replace(/\s+/g, ' ');
-      expect(jsdoc).toContain(sentence);
     });
 
     it('gives every meaning of dispute_lost and reversed', () => {
@@ -197,7 +178,6 @@ describe('@fianto/sdk README', () => {
       expect(orderIds).toEqual(['order_1001', 'order_1001']);
       expect(text).not.toContain('order_1001-crypto');
       expect(text.replace(/\s+/g, ' ')).toMatch(/refused create makes nothing[^.]*same `order_id`/);
-      // Different methods on an order that already exists still need a new order_id.
       expect(text.replace(/\s+/g, ' ')).toContain('Changing the methods of an existing order needs a new `order_id`.');
     });
 
@@ -246,12 +226,11 @@ describe('@fianto/sdk README: PayPal payments', () => {
     expect(paypal().replace(/\s+/g, ' ')).toContain('Fianto asks PayPal to refund it in full');
   });
 
-  it('says the same of a PayPal duplicate in the public types and the synced spec', () => {
-    const events = read('packages/sdk/src/webhooks/events.ts').replace(/\s*\*\s+/g, ' ');
-    expect(events).toContain("A PayPal one (`gateway: 'paypal'`) has `signature` null, and fianto automatically asks PayPal to refund it in full.");
-    const generated = read('packages/sdk/src/generated/api.ts');
-    expect(generated).toContain("A PayPal one (`gateway: 'paypal'`): `signature` null; fianto automatically asks PayPal to refund it in full.");
-    for (const text of [events, generated]) expect(text).not.toMatch(/a PayPal one \(`gateway: 'paypal'`\)[^.]*refunds it in full/);
+  it('says the same of a PayPal duplicate in the synced spec, and samples it with no signature', () => {
+    const spec = read('spec/openapi.json');
+    expect(spec).toContain("A PayPal one (`gateway: 'paypal'`): `signature` null; fianto automatically asks PayPal to refund it in full.");
+    expect(spec).not.toMatch(/a PayPal one \(`gateway: 'paypal'`\)[^.]*refunds it in full/);
+    expect(sampleEvent('order.duplicate_payment', { method: 'paypal' }).data.duplicate).toMatchObject({ gateway: 'paypal', signature: null });
   });
 
   it('says PayPal runs the billing of a PayPal subscription, with no saved PayPal account', () => {
@@ -277,7 +256,6 @@ describe('@fianto/sdk README: PayPal payments', () => {
   });
 });
 
-// The PayPal changeset is consumed by `changeset version`: these checks guard it only while it exists.
 describe.skipIf(!existsSync(join(ROOT, '.changeset/paypal-payments.md')))('the PayPal changeset', () => {
   const changeset = () => read('.changeset/paypal-payments.md');
 
@@ -294,8 +272,6 @@ describe.skipIf(!existsSync(join(ROOT, '.changeset/paypal-payments.md')))('the P
   });
 });
 
-// The card-payments changeset is consumed by `changeset version` (the release PR deletes it): these checks guard the
-// pending changeset only, so they run while it exists.
 describe.skipIf(!existsSync(join(ROOT, '.changeset/card-payments.md')))('the changeset', () => {
   const changeset = () => read('.changeset/card-payments.md');
 

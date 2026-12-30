@@ -4,12 +4,6 @@ import type { Currency } from './types.js';
 const DECIMALS = 6;
 const SCALE = 10n ** BigInt(DECIMALS);
 const USDC_DECIMAL = /^\d+(\.\d{1,6})?$/;
-/**
- * USD is a two-decimal currency: "Currencies are two-decimal currencies unless otherwise
- * specified", and "enter 1099 to charge 10.99 USD (or any other two-decimal currency)"
- * (https://docs.stripe.com/currencies.md, checked 2026-11-13). fianto still states USD amounts
- * in the same 6-decimal base units as USDC.
- */
 const USD_DECIMAL = /^\d+(\.\d{1,2})?$/;
 const BASE = /^\d+$/;
 
@@ -51,7 +45,6 @@ function fromBaseUnits(value: bigint): string {
   return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
-/** At least two decimals ("25.00"); every further digit is kept ("12.345678"), never rounded. */
 function twoDecimals(decimal: string): string {
   const [whole, fraction = ''] = decimal.split('.');
   return `${whole}.${fraction.padEnd(2, '0')}`;

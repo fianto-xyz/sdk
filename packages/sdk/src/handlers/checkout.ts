@@ -5,10 +5,6 @@ import { checkoutErrorResponse } from './relay.js';
 import { json, report } from './respond.js';
 import { OrderSessionMismatchError, mismatchedFields } from './session-match.js';
 
-// The ordinary (non-distributive) `Omit` collapses `CheckoutSessionCreateParams`'s
-// price_id/amount+description union into one object type where both are optional, losing the
-// mutual exclusivity A1 added. Distributing over the union first (`T extends unknown ? … :
-// never`, applied member-by-member) keeps each branch's own `?: never` intact.
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 export type CheckoutSessionParams = DistributiveOmit<CheckoutSessionCreateParams, 'ui_mode'>;
@@ -83,7 +79,6 @@ export function createCheckoutHandler<Context = unknown>(
       const sent: CheckoutSessionCreateParams = { ...params, ui_mode: 'popup' };
       let session = await client.checkoutSessions.create(sent);
       if (session.url === null) {
-        // The order already has an OPEN session: reuse it only if it is for exactly these terms.
         const fields = await mismatchedFields(client, sent, session);
         if (fields.length > 0) throw new OrderSessionMismatchError(session.id, fields, sent.order_id);
         session = await client.checkoutSessions.reissueLink(session.id);

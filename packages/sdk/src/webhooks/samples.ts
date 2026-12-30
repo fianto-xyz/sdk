@@ -7,10 +7,6 @@ const AT = '2026-09-28T10:00:00.000Z';
 const LATER = '2026-09-28T10:05:00.000Z';
 const NEXT = '2026-10-28T10:00:00.000Z';
 const LAST = '2026-11-27T10:00:00.000Z';
-// `evt_` ids must stay 32 hex chars (the wire format the backend and this SDK validate), so a
-// literal "sample" can't appear in one (C5) — this all-but-one-digit pattern is unmistakably a
-// placeholder instead. The order/subscription ids below carry the "sample_" prefix that hex
-// can't: a fake `order.paid` forwarded to a real merchant backend should never match a real order.
 const EVENT_ID = `evt_${'0'.repeat(31)}1`;
 const WALLET = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU';
 const SIGNATURE = '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
@@ -18,14 +14,8 @@ const PAYMENT_ID = 'fian_pay_sample';
 const CARD = { brand: 'visa', last4: '4242' };
 const customer = { id: 'fian_cus_sample', wallet: WALLET, email: 'payer@example.com', reference: 'user_42' };
 const cardCustomer = { ...customer, wallet: null };
-// No discount code: the list price is the price, and nothing is taken off.
 const NO_DISCOUNT = { discount: null, discount_amount: '0' } as const;
 
-/**
- * The figures of each rail. Crypto: price + Fianto fee + network fee = what the payer pays.
- * Card and PayPal: the fees read "0" and the total is the price (US dollars, in the same 6-decimal
- * base units).
- */
 const FIGURES = {
   crypto: { amount: '10000000', fee_amount: '100000', network_fee_amount: '10000', total_amount: '10110000', currency: 'USDC' },
   card: { amount: '25000000', fee_amount: '0', network_fee_amount: '0', total_amount: '25000000', currency: 'USD' },
@@ -38,7 +28,6 @@ interface Context {
   network: Network;
 }
 
-/** A paid order's or session's payment on each rail: no signature off chain. */
 function paidPayment(method: PaymentMethod) {
   switch (method) {
     case 'card': return { id: PAYMENT_ID, signature: null, gateway: 'stripe', method: 'card' } as const;
@@ -81,7 +70,6 @@ function order(status: Order['status'], { method }: Context): Order {
 function duplicate(context: Context): WebhookEventMap['order.duplicate_payment'] {
   return {
     ...order('PAID', context),
-    // Fianto refunds a card duplicate in full automatically; for a PayPal one it automatically asks PayPal to refund it in full.
     duplicate: context.method === 'card'
       ? { signature: null, amount: FIGURES.card.amount, gateway: 'stripe' }
       : context.method === 'paypal'
@@ -133,7 +121,6 @@ function subscription({ paid = true, ...patch }: SubPatch, { method }: Context):
   };
 }
 
-// The billing period a created/renewed event settled: the same price, fee and network fee.
 function paid(index: number, start: string, end: string, { method }: Context): NonNullable<Sub['period']> {
   const figures = FIGURES[method];
   return {
@@ -143,12 +130,10 @@ function paid(index: number, start: string, end: string, { method }: Context): N
 }
 
 function failure({ method }: Context): NonNullable<Sub['failure']> {
-  // A PayPal renewal reuses the card failure reasons.
   return { reason: method === 'crypto' ? 'INSUFFICIENT_FUNDS' : 'CARD_DECLINED', attempt_no: 1, next_attempt_at: LATER };
 }
 
 type Payment = WebhookEventMap['payment.refunded']['payment'];
-/** The v1 payment of the sample order (without `network`: the envelope carries it), `refunded` of it refunded. */
 function payment({ method }: Context, refunded: string): Payment {
   const figures = FIGURES[method];
   const common = {
@@ -178,14 +163,12 @@ function payment({ method }: Context, refunded: string): Payment {
   };
 }
 
-// The refund keys that are null unless the rail sets them.
 const REFUND_DETAILS = {
   refunded_at: LATER, signature: null, chain_id: null, stripe_refund_id: null, credit_note_id: null, reason: null,
   network_fee_not_refunded: null, refund_receipt_id: null,
 } as const;
 
 function refunded(context: Context): WebhookEventMap['payment.refunded'] {
-  // A partial refund: the payment's `refunded_amount` went up by `applied_amount`.
   if (context.method === 'card') {
     return {
       payment: payment(context, '10000000'),
@@ -198,7 +181,6 @@ function refunded(context: Context): WebhookEventMap['payment.refunded'] {
   if (context.method === 'paypal') {
     return {
       payment: payment(context, '10000000'),
-      // A PayPal refund's id is a UUID.
       refund: {
         ...REFUND_DETAILS, id: '01938a6e-5c00-7000-8000-000000000002', amount: '10000000', applied_amount: '10000000',
         status: 'succeeded', gateway: 'paypal',
@@ -207,7 +189,6 @@ function refunded(context: Context): WebhookEventMap['payment.refunded'] {
   }
   return {
     payment: payment(context, '4000000'),
-    // A recorded crypto refund's id is the console's refund id (a UUID).
     refund: {
       ...REFUND_DETAILS, id: '00000000-0000-4000-8000-000000000001', amount: '4000000', applied_amount: '4000000',
       status: 'succeeded', gateway: 'solana', signature: SIGNATURE.replace('5', '3'), network_fee_not_refunded: FIGURES.crypto.network_fee_amount,
@@ -233,7 +214,6 @@ function invoice(status: 'open' | 'paid' | 'void', { network }: Context): Invoic
     subtotal: '10000000', tax_amount: '0', total: '10000000', credited_amount: '0',
     customer: { id: isPaid ? customer.id : null, wallet: isPaid ? WALLET : null, email: customer.email, reference: customer.reference },
     payment: isPaid ? { id: PAYMENT_ID, signature: SIGNATURE } : { id: null, signature: null },
-    // A written invoice's Pay order is fianto's own, not the merchant's: no order_id.
     order_id: null, subscription_id: null, replaces: null, credits: null, created_at: AT, network,
   };
 }
@@ -246,14 +226,11 @@ function creditNote(context: Context): Invoice {
   };
 }
 
-/** Which rails each type has a sample for; the first is the default. */
 const METHODS = {
   'checkout.session.completed': ['crypto', 'card', 'paypal'],
   'checkout.session.expired': ['crypto', 'card', 'paypal'],
   'checkout.session.canceled': ['crypto', 'card', 'paypal'],
   'order.paid': ['crypto', 'card', 'paypal'],
-  // An expired order was never paid, so it carries no card or PayPal terms (its row keeps the
-  // crypto quote).
   'order.expired': ['crypto'],
   'order.duplicate_payment': ['crypto', 'card', 'paypal'],
   'payment.refunded': ['crypto', 'card', 'paypal'],
@@ -289,13 +266,8 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
   'subscription.created': (c) => subscription({ period: paid(0, AT, NEXT, c) }, c),
   'subscription.renewed': (c) =>
     subscription({ current_period_index: 1, current_period_start: NEXT, current_period_end: LAST, period: paid(1, NEXT, LAST, c) }, c),
-  // PayPal retries a failed PayPal payment itself, so a PayPal past_due names no Fianto failure.
   'subscription.past_due': (c) =>
     subscription({ status: 'PAST_DUE', paid: false, ...(c.method === 'paypal' ? {} : { failure: failure(c) }) }, c),
-  /**
-   * The PayPal sample is kept for a PayPal subscription Fianto billed itself: a subscription PayPal
-   * runs (one with `paypal_subscription_id`) no longer sends `subscription.payment_failed`.
-   */
   'subscription.payment_failed': (c) => subscription({ paid: false, failure: failure(c) }, c),
   'subscription.ended': (c) => subscription({ status: 'ENDED', end_reason: 'PAYER_CANCELED', ended_at: LATER, paid: false }, c),
   'subscription.cancel_scheduled': (c) =>
@@ -304,13 +276,11 @@ const DATA: { [K in WebhookEventType]: (context: Context) => WebhookEventMap[K] 
   'invoice.issued': (c) => invoice('open', c),
   'invoice.paid': (c) => invoice('paid', c),
   'invoice.voided': (c) => invoice('void', c),
-  // A recorded transfer applied to the sample invoice, leaving part of it due.
   'invoice.payment_recorded': ({ network }) => ({
     id: 'fian_inv_sample', number: 'INV-0001', external_payment_id: 'fian_xpay_sample',
     amount: '4000000', amount_paid: '4000000', amount_due: '6000000', signature: SIGNATURE, network,
   }),
   'credit_note.issued': creditNote,
-  // 2 USDC more than the total arrived by transfer: the payer is owed it back.
   'transfer.refund_due': () => ({
     refund_item: { id: 'fian_tri_sample', kind: 'overpaid', amount: '2000000', created_at: AT },
     checkout_session_id: 'fian_cs_sample', order_id: 'sample_order_1001', payer_email: customer.email,

@@ -23,7 +23,6 @@ function required(value: string | undefined, flag: string, variable: string): st
 const NETWORKS: readonly Network[] = ['mainnet', 'devnet'];
 
 export function networkFrom(flag: string | undefined, env: string | undefined): Network | undefined {
-  // An explicit `--network ''` is a usage mistake to report, never a silent fall-through to the env.
   const [raw, source] = flag !== undefined ? [flag, '--network'] : [env, 'FIANTO_NETWORK'];
   if (raw === undefined || (source === 'FIANTO_NETWORK' && raw === '')) return undefined;
   if ((NETWORKS as readonly string[]).includes(raw)) return raw as Network;
@@ -58,9 +57,6 @@ export async function webhookSecretFrom(
   flags: { secret?: string; 'secret-file'?: string },
   env: NodeJS.ProcessEnv,
 ): Promise<WebhookSecret> {
-  // `flags.secret !== undefined` distinguishes "--secret was not passed" from "--secret ''":
-  // an explicit empty value is a usage mistake to report, never a silent fall-through to
-  // --secret-file or FIANTO_WEBHOOK_SECRET as though --secret had never been given.
   if (flags.secret !== undefined) {
     if (!flags.secret) throw new UsageError('--secret must not be empty.');
     return { secret: flags.secret, fromEnv: false };

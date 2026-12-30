@@ -64,13 +64,8 @@ it('cancels a subscription with its body', async () => {
   expect(calls[0]).toMatchObject({ method: 'POST', body: { at: 'period_end' } });
 });
 
-// A JS caller (no compiler) who means the LAST argument (`options`) but puts it in the params
-// slot instead must get a clear throw, never a request silently missing the option they set.
 describe('retrieve/cancel/list refuse a RequestOptions key passed as params', () => {
   it.each([
-    // `list()` isn't `async`, so it throws synchronously; `retrieve`/`cancel` are `async`, so
-    // the same throw surfaces as a rejected promise — wrapping every case in an async function
-    // normalises both to a rejection this test can assert on the same way.
     ['orders.retrieve', async (f: Fianto) => { await f.orders.retrieve('fian_ord_1', { idempotencyKey: 'x' } as any); }],
     ['payments.retrieve', async (f: Fianto) => { await f.payments.retrieve('fian_pay_1', { timeoutMs: 5000 } as any); }],
     ['products.list', async (f: Fianto) => { f.products.list({ signal: new AbortController().signal } as any); }],
@@ -101,13 +96,6 @@ it('pages a list with its filters and the cursor', async () => {
   expect(calls.map((c) => c.url.search)).toEqual(['?status=PAID&limit=1', '?status=PAID&limit=1&cursor=7']);
 });
 
-// Review Focus (F7/A7): nothing before this proved a resource's list() actually CALLS
-// `stringifyCursor` at runtime — every check so far was type-level (`types.test-d.ts`), and a
-// resource that dropped `.then(stringifyCursor)` while still declaring `PagePromise<Order>` as
-// its return type would fail to compile ONLY if the raw wire shape leaked into a place its
-// declared type disagreed with, which a same-shaped `any`/unchecked cast could still slip past.
-// These assert what actually lands in the caller's hands: the wire number 7 must actually BE
-// the string '7' on the resolved page, not merely typed as one.
 describe('list() normalises a numeric wire cursor to a string, not just at the type level (F7/A7)', () => {
   it.each([
     ['orders', (f: Fianto) => f.orders.list()],
@@ -127,10 +115,6 @@ describe('list() normalises a numeric wire cursor to a string, not just at the t
   });
 });
 
-// Review Focus (F6): a reserved, currently-empty `params` slot on cancel/reissueLink/
-// sendTestEvent must reach the wire as no body at all (not an empty `{}`), or an idempotency
-// key replayed across an SDK upgrade would hash a different body and see a spurious
-// idempotency_key_reused instead of its stored response.
 describe('a reserved params slot with nothing in it sends no body (F6)', () => {
   it.each([
     ['checkoutSessions.cancel', (f: Fianto) => f.checkoutSessions.cancel('fian_cs_1')],
@@ -144,8 +128,6 @@ describe('a reserved params slot with nothing in it sends no body (F6)', () => {
   });
 });
 
-// Review Focus (F9): a malformed id rejects the returned promise instead of throwing
-// synchronously, so `Promise.allSettled([...])` over a batch of calls never throws.
 it('refuses a malformed id with a rejected promise, not a synchronous throw', async () => {
   const { fianto, calls } = client();
   let threw = false;
@@ -161,8 +143,6 @@ it('refuses a malformed id with a rejected promise, not a synchronous throw', as
   expect(calls).toHaveLength(0);
 });
 
-// Review Focus (C3): the app secret (and anything derived from it) must never be reachable
-// through JSON.stringify, util.inspect or String() on the client or any resource.
 describe('never leaks the app secret through reflection', () => {
   const SECRET = 'fian_sk_live_2';
 

@@ -9,8 +9,6 @@ export default defineConfig({
   dts: false,
   clean: true,
   exports: false,
-  // platform: 'node' defaults fixedExtension to true (.mjs); the package's bin points at
-  // dist/bin.js and "type": "module" already disambiguates ESM, so force the plain extension.
   fixedExtension: false,
   deps: { neverBundle: ['@fianto/sdk'] },
 });

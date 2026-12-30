@@ -37,7 +37,6 @@ describe('main', () => {
     expect(errors.join('\n')).toMatch(/--app-secret|FIANTO_APP_SECRET/);
   });
 
-  // Review Focus 3
   it('never prints the app secret, even in errors', async () => {
     const { d, lines, errors, client } = deps();
     client.application.retrieve.mockRejectedValue(Object.assign(new Error('bad creds'), { code: 'invalid_api_credentials', requestId: 'req_12345678', status: 401 }));
@@ -121,7 +120,6 @@ describe('main', () => {
     expect(errors).toEqual([]);
   });
 
-  // B10
   it('prints the version and exits 0 for --version, without touching credentials', async () => {
     const { VERSION } = await import('./version.js');
     const { d, lines, errors } = deps({ env: {} });
@@ -204,7 +202,6 @@ describe('main: events tail, trigger, sign usage errors', () => {
     expect(client.webhookEndpoint.sendTestEvent).not.toHaveBeenCalled();
   });
 
-  // Review Focus 4, at the main() level
   it('rejects trigger order.paid with no --forward-to and calls nothing', async () => {
     const { d, errors, client } = deps();
     expect(await main(['trigger', 'order.paid'], d)).toBe(2);
@@ -226,7 +223,6 @@ describe('main: events tail, trigger, sign usage errors', () => {
     expect(lines).toEqual(['Sent test.event evt_abc123 to your registered endpoint']);
   });
 
-  // Controller ruling: `trigger <type> --forward-to <url>` must not require API credentials.
   it('trigger with --forward-to never needs app credentials: empty env, makeClient never called', async () => {
     const fetch = vi.fn(async () => new Response('ok', { status: 200 }));
     const { d, lines } = deps({ env: {}, fetch: fetch as never });
@@ -320,7 +316,6 @@ describe('main: events tail, trigger, sign usage errors', () => {
     expect(lines.join('\n')).not.toContain(SECRET);
   });
 
-  // C16
   it('reads --secret-file (trimmed) end to end through main for sign', async () => {
     const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
@@ -337,7 +332,6 @@ describe('main: events tail, trigger, sign usage errors', () => {
     expect(lines.join('\n')).not.toContain(SECRET);
   });
 
-  // C5
   it('rejects trigger --forward-to at a non-loopback URL without --allow-remote', async () => {
     const { d, errors } = deps({ env: {} });
     const code = await main(['trigger', 'order.paid', '--forward-to', 'https://attacker.example/wh', '--secret', SECRET], d);

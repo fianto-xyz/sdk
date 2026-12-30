@@ -16,8 +16,6 @@ import { join, resolve } from 'node:path';
 
 const TSC = resolve('node_modules/.bin/tsc');
 
-// Every package.json under packages/** with a `check` script is published (examples/* are
-// private and have no `check` script — same filter check:packages uses).
 const PUBLISHED = readdirSync('packages').filter((name) => {
   try {
     return JSON.parse(readFileSync(`packages/${name}/package.json`, 'utf8')).scripts?.check !== undefined || name === 'cli';
@@ -26,17 +24,6 @@ const PUBLISHED = readdirSync('packages').filter((name) => {
   }
 });
 
-// What a consumer can actually `import`, as { bindingName: specifier }. @fianto/cli ships only
-// a `bin` (no main/types/exports) — nothing to import — so it's packed below (packing every
-// published package matters: a file missing from `files` would go undetected otherwise) but
-// left out of the consumer's imports.
-//
-// Namespace imports, not bare `import 'specifier';`: TS 5.9 does not check module resolution
-// for a side-effect-only import (no binding) — `import 'pkg/nonexistent';` typechecks fine even
-// under node10. A namespace import only gets resolution-checked if the binding is actually
-// referenced, so every one of these is re-exported from the generated consumer file below (see
-// writeConsumer) and `noUncheckedSideEffectImports: true` is set on top as a second line of
-// defence, in case some future entry point is ever added as a bare side-effect import instead.
 const IMPORTS = {
   sdk: [
     { as: 'sdk', from: '@fianto/sdk' },
@@ -54,14 +41,6 @@ const IMPORTS = {
   express: [{ as: 'express_', from: '@fianto/express' }],
 };
 
-// A cross-entry usage, not just an import: constructs a root @fianto/sdk client and passes it
-// into @fianto/sdk/handlers' createCheckoutHandler. If a subpath's typesVersions entry ever
-// points at a different declaration-file family than the package's own root `types` field (e.g.
-// root resolves to the .d.cts build, a subpath to the .d.ts/ESM build), tsdown's per-format dts
-// bundling means the two sides declare the *same* runtime class as two structurally-identical
-// but nominally distinct types, and TS rejects passing one where the other is expected ("Types
-// have separate declarations of a private property"). A plain import of each entry point does
-// not catch this — only actually using a value across the entry-point boundary does.
 const CROSS_ENTRY_USAGE = `
 sdkHandlers.createCheckoutHandler({
   fianto: new sdk.Fianto({ appId: 'fian_app_x', appSecret: 'fian_sk_test_x' }),
@@ -76,10 +55,6 @@ sdkHandlers.createCheckoutHandler({
 });
 `;
 
-// Type-only dependencies the packed packages' own .d.ts files reference (@fianto/hono ->
-// `hono`, @fianto/express -> `express`/`@types/express`, @fianto/react -> `react`). Sourced
-// from the workspace's own installed copies rather than reinstalled, so the check uses exactly
-// the versions already pinned in the lockfile.
 const PEER_TYPE_DEPS = [
   { from: 'packages/react/node_modules/react', as: 'react' },
   { from: 'packages/react/node_modules/@types/react', as: '@types/react' },
@@ -92,24 +67,9 @@ const RESOLUTIONS = {
   node10: { module: 'commonjs', moduleResolution: 'node' },
   node16: { module: 'node16', moduleResolution: 'node16' },
   bundler: { module: 'esnext', moduleResolution: 'bundler' },
-  // Catches an ambient lib type (e.g. TS's ES2022 `ErrorOptions`) leaking into a published
-  // .d.ts/.d.cts: the other three legs all set `target: 'es2022'`, so a type that's only
-  // ambiently available from ES2022's lib onward compiles fine there and hides the leak. A
-  // consumer below ES2022 with `skipLibCheck: false` (uncommon but real — anything wanting full
-  // type-safety on its dependencies) then hits `TS2304: Cannot find name '...'` on a plain
-  // import, with no way to fix it from their own tsconfig short of widening `lib` past what
-  // their `target` needs. Every published package (including the ones with third-party peer
-  // types — react, hono, express) has been checked to compile clean under es2020/dom with no
-  // exclusions needed; if a future peer type genuinely requires a newer lib, scope this leg's
-  // IMPORTS down rather than raising target/lib back toward es2022 and silently losing the check.
   es2020: { module: 'esnext', moduleResolution: 'bundler', target: 'es2020', lib: ['es2020', 'dom'] },
 };
 
-/**
- * Cheap, precise check that runs before the (slower, less specific) compile below: a .d.ts/
- * .d.cts must never start with a JS directive banner (e.g. react's 'use client') — that's
- * invalid ambient-context syntax (TS1036) the moment a consumer sets skipLibCheck: false.
- */
 function checkNoDirectiveInDts() {
   const offenders = [];
   for (const name of PUBLISHED) {
@@ -160,8 +120,6 @@ function writeConsumer(scratch) {
       bindings.push(as);
     }
   }
-  // Every binding is re-exported, so TS actually checks each import's resolution (see IMPORTS'
-  // comment above) even for entry points CROSS_ENTRY_USAGE doesn't otherwise reference.
   const lines = [...imports, '', `export { ${bindings.join(', ')} };`, CROSS_ENTRY_USAGE];
   writeFileSync(join(scratch, 'consumer.ts'), `${lines.join('\n')}\n`);
 }

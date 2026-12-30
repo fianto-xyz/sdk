@@ -31,12 +31,6 @@ function setup(responses: Array<Response | Error>, options: { maxRetries?: numbe
   return { transport, calls, sleeps, header };
 }
 
-/**
- * A `fetch` that never settles on its own — it only rejects when its `signal` aborts, with the
- * signal's abort reason (as any spec-compliant fetch would). Used to exercise a *real* elapsed
- * timeout (our own `timeoutSignal()` actually firing after `timeoutMs`), rather than a canned
- * `DOMException` a mock throws regardless of whether any signal ever aborted.
- */
 function setupHanging(options: { maxRetries?: number } = {}) {
   const calls: Call[] = [];
   const fetch = (async (url: string, init: RequestInit) => {
@@ -66,7 +60,6 @@ it('sends auth, user agent, request id and JSON', async () => {
   expect(header(0, 'idempotency-key')).toBeNull();
 });
 
-// Review Focus 1: the same Idempotency-Key and X-Request-Id on every attempt of one call.
 it('retries a POST with the same Idempotency-Key and request id', async () => {
   const { transport, calls, header } = setup([
     new TypeError('fetch failed'),
@@ -100,7 +93,6 @@ it('honours a Retry-After at or under the 10 s cap', async () => {
   expect(sleeps).toEqual([5_000, 2_000]);
 });
 
-// A2: a Retry-After longer than the cap is never waited on — one attempt, thrown at once.
 it('throws at once, with no retry, when Retry-After exceeds the 10 s cap', async () => {
   const { transport, calls, sleeps } = setup([json(429, err('rate_limited'), { 'retry-after': '3600' })]);
   await expect(transport.request({ method: 'GET', path: '/v1/x' })).rejects.toMatchObject({
@@ -110,7 +102,6 @@ it('throws at once, with no retry, when Retry-After exceeds the 10 s cap', async
   expect(sleeps).toEqual([]);
 });
 
-// A2: a Retry-After of exactly 2 s is honoured and retried after waiting it out.
 it('retries after honouring a 2 s Retry-After', async () => {
   const { transport, calls, sleeps } = setup([
     json(429, err('rate_limited'), { 'retry-after': '2' }),
@@ -124,7 +115,7 @@ it('retries after honouring a 2 s Retry-After', async () => {
 it('backs off exponentially with jitter when there is no Retry-After', async () => {
   const { transport, sleeps } = setup([json(500, err('internal_error')), json(502, 'bad'), json(200, {})]);
   await transport.request({ method: 'GET', path: '/v1/x' });
-  expect(sleeps).toEqual([500, 1_000]); // random() = 0.5 → factor 1.0
+  expect(sleeps).toEqual([500, 1_000]);
 });
 
 it('does not retry a non-retryable 409 or any 4xx', async () => {
@@ -136,7 +127,6 @@ it('does not retry a non-retryable 409 or any 4xx', async () => {
   expect(second.calls).toHaveLength(1);
 });
 
-// S9: plan_limit_reached is a per-day cap (no Retry-After): retrying within a call cannot help.
 it('does not retry a 429 plan_limit_reached', async () => {
   const { transport, calls, sleeps } = setup([json(429, err('plan_limit_reached')), json(200, {})]);
   await expect(transport.request({ method: 'POST', path: '/v1/x', body: {} })).rejects.toMatchObject({ code: 'plan_limit_reached' });
@@ -144,7 +134,6 @@ it('does not retry a 429 plan_limit_reached', async () => {
   expect(sleeps).toEqual([]);
 });
 
-// Review fix 6: subscriptions_paused is a switch that flips only on a restart: retrying is pointless.
 it('does not retry a 503 subscriptions_paused, but still retries other 503s', async () => {
   const { transport, calls, sleeps } = setup([json(503, err('subscriptions_paused')), json(200, {})]);
   await expect(transport.request({ method: 'POST', path: '/v1/x', body: {} })).rejects.toMatchObject({ code: 'subscriptions_paused' });
@@ -173,9 +162,6 @@ it('respects maxRetries: 0', async () => {
   expect(calls).toHaveLength(1);
 });
 
-// Detected via OUR OWN timeout signal actually firing (a real elapsed setTimeout), not via the
-// failure's `.name` — a runtime's own abort/network error could coincidentally be named
-// 'TimeoutError' for an unrelated reason, so a canned mock throwing that name proves nothing.
 it('turns a real elapsed timeout into TimeoutError', async () => {
   const { transport } = setupHanging({ maxRetries: 0 });
   const error = await transport.request({ method: 'GET', path: '/v1/x' }, { timeoutMs: 5 }).catch((e) => e);
@@ -190,7 +176,6 @@ it('turns a caller abort into an immediate rejection', async () => {
   expect(aborted.calls).toHaveLength(1);
 });
 
-// F17: a user abort rejects with a FiantoError subclass carrying the abort reason as `cause`.
 it('rejects a caller abort with AbortError, code aborted, cause = the abort reason', async () => {
   const reason = new Error('user cancelled');
   const controller = new AbortController();
@@ -203,7 +188,6 @@ it('rejects a caller abort with AbortError, code aborted, cause = the abort reas
   expect(error.cause).toBe(reason);
 });
 
-// F17 corollary: aborting mid-retry-wait also rejects with AbortError, not the raw reason.
 it('rejects with AbortError when the caller aborts during a retry wait', async () => {
   const reason = new Error('user cancelled mid-retry');
   const controller = new AbortController();
@@ -223,7 +207,6 @@ it('rejects with AbortError when the caller aborts during a retry wait', async (
   expect(error.cause).toBe(reason);
 });
 
-// F3: the transport must not depend on AbortSignal.any (missing on some Edge runtimes).
 it('combines signals without AbortSignal.any', async () => {
   const original = AbortSignal.any;
   // @ts-expect-error -- simulating a runtime without AbortSignal.any
@@ -238,7 +221,6 @@ it('combines signals without AbortSignal.any', async () => {
   }
 });
 
-// F3: a signal that is already aborted when the request starts still short-circuits.
 it('rejects immediately when the caller signal is already aborted, without AbortSignal.any', async () => {
   const original = AbortSignal.any;
   // @ts-expect-error -- simulating a runtime without AbortSignal.any
@@ -255,11 +237,6 @@ it('rejects immediately when the caller signal is already aborted, without Abort
   }
 });
 
-// C10/F10/CRITICAL: every fetch refuses to follow a redirect; a redirect surfaces as a network
-// failure, never as a silently-followed request (which could turn a POST into a GET on another
-// host) — with redirect: 'manual', not 'error' ('error' throws a TypeError while *constructing*
-// the request on Cloudflare Workers/workerd, before there's even a response to classify, which
-// would fail every request there).
 it('refuses a 302: redirect: manual, throws at once, never retries', async () => {
   const { transport, calls } = setup([json(302, {}, { location: 'https://elsewhere.test/' })]);
   const error = await transport.request({ method: 'GET', path: '/v1/x' }).catch((e) => e);
@@ -268,8 +245,6 @@ it('refuses a 302: redirect: manual, throws at once, never retries', async () =>
   expect(calls[0]!.init.redirect).toBe('manual');
 });
 
-// Regression guard: 'error' throws while constructing the request on workerd — this proves the
-// transport never sends it again, whatever the response ends up being.
 it('never passes redirect: error to fetch', async () => {
   const fetch = (async (_url: string, init: RequestInit) => {
     if (init.redirect === 'error') {
@@ -297,7 +272,6 @@ it('refuses an invalid per-request maxRetries or timeoutMs before sending anythi
   expect(calls).toHaveLength(0);
 });
 
-// Review Focus 1 corollary: a body-read failure is a network failure too, or a lost create response can never recover.
 it('retries when the response body fails to read, then throws ConnectionError once retries are exhausted', async () => {
   const brokenBody = () => new Response(new ReadableStream({
     start(controller) { controller.error(new TypeError('terminated')); },
@@ -366,4 +340,32 @@ it('removes its abort listener when the default sleep timer fires', async () => 
   const remove = vi.spyOn(controller.signal, 'removeEventListener');
   await new Transport(config).request({ method: 'GET', path: '/v1/x' }, { signal: controller.signal });
   expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+});
+
+it('refuses an opaque redirect (status 0) at once, never retrying', async () => {
+  const opaque = { type: 'opaqueredirect', status: 0, ok: false, headers: new Headers(), text: async () => '' } as unknown as Response;
+  const { transport, calls } = setup([opaque]);
+  const error = await transport.request({ method: 'POST', path: '/v1/x', body: {} }).catch((e) => e);
+  expect(error).toBeInstanceOf(ConnectionError);
+  expect(error).toMatchObject({ message: expect.stringContaining('redirects are never followed') });
+  expect(calls).toHaveLength(1);
+});
+
+it('times out without AbortSignal.timeout or AbortSignal.any', async () => {
+  const { any, timeout } = AbortSignal;
+  Object.assign(AbortSignal, { any: undefined, timeout: undefined });
+  try {
+    const { transport } = setupHanging({ maxRetries: 0 });
+    const error = await transport.request({ method: 'GET', path: '/v1/x' }, { timeoutMs: 5 }).catch((e) => e);
+    expect(error).toBeInstanceOf(TimeoutError);
+  } finally {
+    Object.assign(AbortSignal, { any, timeout });
+  }
+});
+
+it('reports a network failure merely named TimeoutError as a ConnectionError, not its own timeout', async () => {
+  const { transport } = setup([new DOMException('runtime', 'TimeoutError')], { maxRetries: 0 });
+  const error = await transport.request({ method: 'GET', path: '/v1/x' }).catch((e) => e);
+  expect(error).toBeInstanceOf(ConnectionError);
+  expect(error).not.toBeInstanceOf(TimeoutError);
 });

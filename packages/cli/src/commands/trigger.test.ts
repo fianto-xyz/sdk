@@ -10,7 +10,6 @@ function fakeDeps() {
   return { output: { out: (l: string) => lines.push(l), err: (l: string) => lines.push(l) }, fetch, lines };
 }
 
-/** A getClient that fails the test if it's ever invoked — proves a branch never needs the API. */
 function noClient(): never {
   throw new Error('must not construct a client for this branch');
 }
@@ -46,7 +45,6 @@ describe('trigger', () => {
     }
   });
 
-  // Review Focus 4
   it('refuses a known business event with no --forward-to, and calls nothing', async () => {
     const { output, fetch } = fakeDeps();
     const client = { webhookEndpoint: { sendTestEvent: vi.fn() } };
@@ -168,7 +166,6 @@ describe('trigger', () => {
     });
   });
 
-  // C5
   describe('loopback restriction', () => {
     it('rejects a non-loopback --forward-to by default, and never calls fetch', async () => {
       const { output, fetch } = fakeDeps();
@@ -198,7 +195,6 @@ describe('trigger', () => {
     });
   });
 
-  // C5
   it('warns on stderr when the signing secret came from the environment, and still forwards', async () => {
     const { output, fetch, lines } = fakeDeps();
     await trigger(
@@ -223,18 +219,15 @@ describe('trigger', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  // B10
   it('throws (exit 1 at the main() level) when the local endpoint answers non-2xx', async () => {
     const { output, lines } = fakeDeps();
     const fetch = vi.fn(async () => new Response('nope', { status: 500 }));
     await expect(
       trigger('order.paid', { forwardTo: 'http://localhost:3000/wh', secret }, noClient, { fetch: fetch as never, output }),
     ).rejects.toThrow(/500/);
-    // The status line is still printed before the failure is raised.
     expect(lines).toEqual(['→ 500 order.paid (local sample)']);
   });
 
-  // C5 fix round 1: a redirect must not be followed off-host.
   it('passes redirect: manual to the forward fetch, and treats a redirect as a failure', async () => {
     const { output, lines } = fakeDeps();
     const fetch = vi.fn(async () => new Response(null, { status: 307 }));
@@ -254,8 +247,6 @@ describe('trigger', () => {
     ).resolves.toBeUndefined();
   });
 
-  // A handler deduping on event.id must see a fresh id on every trigger, or it silently drops
-  // every delivery after the first.
   it('sends a fresh evt_<32 hex> id on every trigger, never the sample default', async () => {
     const { output, fetch } = fakeDeps();
     await trigger('order.paid', { forwardTo: 'http://localhost:3000/wh', secret }, noClient, { fetch: fetch as never, output });

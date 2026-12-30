@@ -24,9 +24,6 @@ it('does nothing without content', () => {
   expect(() => applyOverflowFallback(document.createElement('button'))).not.toThrow();
 });
 
-// D2: the natural label width is what counts. With `fianto-plain` applied the prefix is hidden
-// and the content fits, so measuring in that state would flip the fallback off (and back on at
-// the next resize). Widths are stubbed per state, since jsdom has no layout.
 it('measures the natural label width even while the fallback is applied', () => {
   const el = document.createElement('button');
   el.innerHTML = buttonMarkup(resolveButtonOptions({ locale: 'vi', label: 'subscribe' }));
@@ -48,7 +45,6 @@ it('lets the label neither wrap nor push the button past its container', () => {
   expect(rule('.fianto-prefix').whiteSpace).toBe('nowrap');
   expect(rule('.fianto-content').minWidth).toBe('0px');
   expect(rule('.fianto-button').maxWidth).toBe('100%');
-  // min-width: 160px would beat max-width: 100% and push the button out of a narrower container.
   expect(rule('.fianto-button').minWidth).toBe('min(160px, 100%)');
   style.remove();
 });
@@ -62,8 +58,6 @@ class FakeResizeObserver {
   disconnect() { this.disconnected = true; }
 }
 
-// A logo-only static button keeps its width when its container widens: only the container can
-// report that the label now fits.
 it('re-applies the fallback when the button or its container resizes, both ways', () => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   const container = document.createElement('div');

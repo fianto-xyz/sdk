@@ -1,7 +1,3 @@
-// Scoped entirely to `.fianto-button` (plus its descendants) so this string works dropped into a
-// shadow root's <style> (Task 4's custom element) or a light-DOM <style> (Task 5's React
-// component) with no `:host` or other scoping trick. No margin: the host owns layout: the
-// package README documents the height/10 clear-space callers should leave around the button.
 export const BUTTON_CSS = `
 .fianto-button {
   display: inline-flex;

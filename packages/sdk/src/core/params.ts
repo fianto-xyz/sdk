@@ -11,10 +11,6 @@ export function bodyOf<T extends object>(params: T): T | undefined {
   return Object.keys(params).length > 0 ? params : undefined;
 }
 
-/**
- * `RequestOptions`' own keys (kept as a literal list, not imported from `./transport.js`, so
- * this has no import cycle with it).
- */
 const REQUEST_OPTION_KEYS = new Set(['idempotencyKey', 'timeoutMs', 'signal', 'maxRetries']);
 
 /**

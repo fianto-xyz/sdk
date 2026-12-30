@@ -2,7 +2,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { useCheckout } from './use-checkout.js';
 
-// @fianto/js's internal postMessage type (not exported from its public entry).
 const MESSAGE_TYPE = 'fianto.checkout';
 
 function fakePopup() {
@@ -59,7 +58,6 @@ it('leaves open when a redirected page returns from the bfcache', async () => {
   vi.unstubAllGlobals();
 });
 
-// F20: the first call resolves (superseded) while the second's popup is still open.
 it('does not report done while a newer checkout it opened is still open', async () => {
   const popup = fakePopup();
   vi.stubGlobal('open', vi.fn(() => popup));
@@ -106,7 +104,6 @@ it('does not report an older call failing while a newer checkout is open', async
   vi.unstubAllGlobals();
 });
 
-// D4
 it('focus() brings the open popup to the front', async () => {
   const popup = fakePopup();
   vi.stubGlobal('open', vi.fn(() => popup));

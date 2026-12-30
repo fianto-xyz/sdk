@@ -59,18 +59,11 @@ export class OpenSessionPriceEndedError extends FiantoError {
   }
 }
 
-/**
- * A crypto-less OPEN session (card, PayPal or both) reads currency "USD" while its price stays
- * "USDC": both are 6-decimal base units of the same dollar, so the price's currency still matches.
- * (A session a card or PayPal paid reads "USD" too, but it is COMPLETED and never compared here.)
- * Whether the session is crypto-less is compared on its own, in `mismatchedFields`.
- */
 function sameCurrency(a: string, b: string): boolean {
   const dollar = (currency: string) => (currency === 'USD' ? 'USDC' : currency);
   return dollar(a) === dollar(b);
 }
 
-/** A list that leaves crypto out (an absent list offers every method, crypto included). */
 function cryptoLess(methods: CheckoutSessionCreateParams['payment_methods']): boolean {
   return methods !== undefined && !methods.includes('crypto');
 }
@@ -115,7 +108,6 @@ export async function mismatchedFields(
   if (params.amount !== undefined) {
     if (!sameAmount(params.amount, session.amount)) fields.push('amount');
   } else if (fields.length === 0) {
-    // Only worth an API read when nothing else already rules the session out.
     const price = await client.prices.retrieve(params.price_id);
     if (price.status === 'ENDED') throw new OpenSessionPriceEndedError(session.id, price.id, params.order_id);
     if (price.amount !== session.amount || !sameCurrency(price.currency, session.currency) || price.interval !== session.interval) {

@@ -5,7 +5,6 @@ import { FiantoCheckoutError } from '@fianto/js';
 import { CheckoutSessionError, fetchCheckoutSession } from './index.js';
 import { FiantoButton } from './fianto-button.js';
 
-// @fianto/js's internal postMessage type (not exported from its public entry).
 const MESSAGE_TYPE = 'fianto.checkout';
 
 afterEach(() => {
@@ -22,7 +21,6 @@ function mountPopup() {
 }
 
 async function flush() {
-  // Native-promise microtasks settle without timers, so this works under fake timers too.
   for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
 
@@ -83,8 +81,6 @@ it('shows the in-progress message and calls onError on a 409 FiantoCheckoutError
 });
 
 it('clears the 6s status timer on unmount, not just on a later re-render', async () => {
-  // Fake timers so the 6s status-clear timeout never actually fires during the test; we only
-  // assert it gets cleared, not that it would eventually run.
   vi.useFakeTimers();
   mountPopup();
   const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
@@ -98,9 +94,6 @@ it('clears the 6s status timer on unmount, not just on a later re-render', async
   const button = container.querySelector('button')!;
   await act(async () => {
     fireEvent.click(button);
-    // Flush the native-promise microtask chain (session() rejecting -> resolveSession ->
-    // openCheckout's catch -> the hook's .then) without relying on any timer: fake timers only
-    // replace macrotasks (setTimeout/setInterval), so plain microtask ticks still settle it.
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
   });
   expect(container.querySelector('.fianto-status')!.textContent).toBe('A payment for this order may already be in progress.');
@@ -124,7 +117,7 @@ it('keeps focus while loading via aria-disabled; native disabled only for the pr
   expect(document.activeElement).toBe(button);
   fireEvent.click(button);
   expect(window.open).toHaveBeenCalledTimes(1);
-  expect(popup.focus).toHaveBeenCalledOnce(); // D4: a busy click brings the popup back
+  expect(popup.focus).toHaveBeenCalledOnce();
   rerender(<FiantoButton session={{ id: 'fian_cs_1', url: 'https://pay.test/c/x' }} disabled />);
   expect(button.disabled).toBe(true);
 });
@@ -162,8 +155,6 @@ it('falls back to logo-only when the label overflows', () => {
   vi.restoreAllMocks();
 });
 
-// D3: fetchCheckoutSession (re-exported here) keeps the route's code; the payer sees copy chosen
-// by that code, never the route's own message.
 it.each([
   [409, 'payment_in_progress', 'A payment for this order may already be in progress.'],
   [429, 'rate_limited', 'Checkout is busy right now. Please try again shortly.'],
@@ -180,7 +171,6 @@ it.each([
   expect(container.querySelector('.fianto-status')!.textContent).toBe(copy);
 });
 
-// D1
 it('on an unreachable popup shows the lost-window message and holds the button before re-enabling', async () => {
   vi.useFakeTimers();
   vi.spyOn(console, 'warn').mockImplementation(() => {});

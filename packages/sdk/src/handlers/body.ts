@@ -35,10 +35,6 @@ export async function readBoundedBody(request: Request, prefix: Uint8Array, limi
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      // A well-behaved ReadableStream<Uint8Array> only ever yields Uint8Array chunks, but
-      // nothing enforces that at runtime (a mocked or third-party stream could yield anything).
-      // A non-Uint8Array chunk makes `.byteLength` undefined and `size` NaN, and `size > limit`
-      // is always false for NaN — silently bypassing the bound this function exists to enforce.
       if (!(value instanceof Uint8Array)) {
         reader.cancel().catch(() => undefined);
         throw notBytes();

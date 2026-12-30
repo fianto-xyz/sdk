@@ -6,5 +6,5 @@ it('carries the mark and an outlined wordmark', () => {
   expect(WORDMARK_PATH).toMatch(/^M[\d.\s,-]/);
   expect(WORDMARK_PATH.length).toBeGreaterThan(200);
   const [, , width, height] = WORDMARK_VIEWBOX.split(' ').map(Number);
-  expect(width).toBeGreaterThan(height! * 2); // "fianto" is wider than tall
+  expect(width).toBeGreaterThan(height! * 2);
 });

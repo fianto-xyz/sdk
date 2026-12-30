@@ -20,7 +20,6 @@ const params = {
   mode: 'payment' as const, order_id: 'o-1', amount: '10', description: 'Coffee',
   success_url: 'https://shop.test/ok', cancel_url: 'https://shop.test/no',
 };
-/** What create answers for an order that already has an OPEN session: url null. */
 const open = (patch: Record<string, unknown> = {}) => ({
   id: 'fian_cs_1', object: 'checkout_session', url: null, mode: 'payment', ui_mode: 'popup',
   status: 'OPEN', amount: '10000000', currency: 'USDC', interval: null, ...patch,
@@ -67,7 +66,6 @@ it('hides credential errors behind a 500', async () => {
   expect(onError).toHaveBeenCalled();
 });
 
-// Review Focus 4: cross-site requests never reach the API.
 it.each([
   [{ origin: 'https://evil.test' }],
   [{}],
@@ -141,7 +139,6 @@ it('forces ui_mode popup over a cast-injected redirect', async () => {
   expect((calls[0]!.body as { ui_mode: string }).ui_mode).toBe('popup');
 });
 
-// A3: a reissued link must never carry terms other than the ones just asked for.
 const MISMATCH = {
   code: 'order_session_mismatch',
   message: 'This order already has an open checkout with different terms. Use a new order_id for the new terms '
@@ -180,9 +177,6 @@ const price = (patch: Record<string, unknown> = {}) => ({
   id: 'fian_price_pro', object: 'price', amount: '20000000', currency: 'USDC', interval: 'MONTH', type: 'RECURRING', status: 'ACTIVE', ...patch,
 });
 
-// An OPEN session reads currency "USD" exactly when it was created without crypto (one a card or
-// PayPal paid is already COMPLETED), while its price stays "USDC": the same dollar, in the same base
-// units. So "USD" is the session's crypto-less flag, compared against the params' own payment_methods.
 it.each([
   ['card-only', 'USD', 'USDC', ['card'] as const],
   ['default', 'USDC', 'USD', undefined],
@@ -224,7 +218,6 @@ it.each([
   const response = await createCheckoutHandler({ fianto, createSession: async () => sent, onError })(sameOrigin());
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({ error: MISMATCH });
-  // No price read: the methods already rule the session out.
   expect(calls.map((c) => c.path)).toEqual(['/v1/checkout-sessions']);
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'order_session_mismatch', fields: ['payment_methods'] }));
 });
@@ -274,7 +267,6 @@ it.each([
   expect(calls).toHaveLength(2);
 });
 
-// C12: only codes the payer-facing UI can act on reach the browser, with the SDK's own words.
 it('passes a 429 through at once with its retry-after, as rate_limited', async () => {
   const { fianto } = fakeFianto([
     { status: 429, body: { code: 'rate_limited', message: 'Slow down (upstream).' }, headers: { 'retry-after': '60' } },
@@ -292,9 +284,6 @@ it('relays a validation code for the merchant\'s own params with an SDK-written 
   expect(await response.json()).toEqual({ error: { code: 'url_insecure', message: 'success_url and cancel_url must be https URLs.' } });
 });
 
-// A create refused with 422 payment_method_unavailable makes nothing (the backend rolls the whole
-// create back, order included), so the same order_id retried with ['crypto'] is a fresh create:
-// it answers a url, and the handler never compares terms or reads anything else.
 it('retries the same order_id with crypto after a refused card-only create: a fresh session, no 409', async () => {
   const refused = { statusCode: 422, code: 'payment_method_unavailable', message: 'upstream', field: 'payment_methods', method: 'card' };
   const { fianto, calls } = fakeFianto([
@@ -312,8 +301,6 @@ it('retries the same order_id with crypto after a refused card-only create: a fr
   expect(calls.map((c) => (c.body as { order_id: string }).order_id)).toEqual(['o-1', 'o-1']);
 });
 
-// Card and PayPal both read "USD" on an open crypto-less session, so the handler cannot tell a
-// card-only session from a PayPal-only one: a retry that swaps them is reissued, not refused.
 it('cannot tell a card-only open session from a PayPal-only one: it reissues', async () => {
   const { fianto, calls } = fakeFianto([
     { status: 201, body: open({ currency: 'USD' }) },
@@ -375,7 +362,6 @@ it.each([
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status, code }));
 });
 
-// F22: a throwing onError never changes the response.
 it('keeps the response when onError throws', async () => {
   const throwing = () => { throw new Error('logger down'); };
   const relayed = fakeFianto([{ status: 409, body: { code: 'order_already_paid', message: 'x' } }]);
@@ -386,7 +372,6 @@ it('keeps the response when onError throws', async () => {
   expect(r2.status).toBe(500);
 });
 
-// F11: the adapter's framework context reaches createSession.
 it('passes the second handler argument to createSession as its context', async () => {
   const { fianto } = fakeFianto([{ status: 201, body: { id: 'fian_cs_1', url: 'https://pay.test/c/t1' } }]);
   const createSession = vi.fn(async (_request: Request, _context: { userId: string }) => params);
@@ -395,7 +380,6 @@ it('passes the second handler argument to createSession as its context', async (
   expect(createSession).toHaveBeenCalledWith(request, { userId: 'u_1' });
 });
 
-// S1: a COMPLETED subscription checkout keeps its order_id; a new create for it can never succeed.
 it('relays order_id_in_use as 409 with an SDK-written message', async () => {
   const { fianto } = fakeFianto([{ status: 409, body: { code: 'order_id_in_use', message: 'upstream', field: 'order_id' } }]);
   const onError = vi.fn();
@@ -407,8 +391,6 @@ it('relays order_id_in_use as 409 with an SDK-written message', async () => {
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status: 409, code: 'order_id_in_use' }));
 });
 
-// S3: the backend's 503 busy answers mean "nothing started, retry after Retry-After". The
-// wording is the API's own (owner ruling 2026-10-06): starting a checkout never charges anything.
 it.each([
   ['checkout_busy', '3', 'Payments are very busy right now. Nothing was charged. Try again in a few seconds.'],
   ['service_busy', '3', 'Fianto is very busy right now. Try again in a few seconds.'],
@@ -422,7 +404,6 @@ it.each([
   expect(await response.json()).toEqual({ error: { code, message } });
 });
 
-// S8: a merchant setup error is visible in development, without the wallet address.
 it('relays merchant_token_account_missing without the upstream message', async () => {
   const { fianto } = fakeFianto([{ status: 422, body: { code: 'merchant_token_account_missing', message: 'Send any amount of USDC to Wa11et once' } }]);
   const response = await createCheckoutHandler({ fianto, createSession: async () => params })(sameOrigin());
@@ -432,8 +413,6 @@ it('relays merchant_token_account_missing without the upstream message', async (
   });
 });
 
-// S2: create returns an order's OPEN session without checking its price; the payer page then
-// refuses a new subscribe on an ended price. Never hand out a link for it.
 it.each([
   ['subscription', priced, open({ mode: 'subscription', amount: '20000000', interval: 'MONTH' }), price({ status: 'ENDED' })],
   [
@@ -452,7 +431,6 @@ it.each([
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'open_session_price_ended', sessionId: 'fian_cs_1', priceId: 'fian_price_pro' }));
   const error = onError.mock.calls[0]![0];
   expect(error).toBeInstanceOf(OpenSessionPriceEndedError);
-  // Not an API response: it must never narrow to APIError through the API's own code.
   expect(isFiantoError(error, 'price_ended')).toBe(false);
   expect(isAPIError(error)).toBe(false);
   expect(isFiantoError(error, 'open_session_price_ended')).toBe(true);

@@ -238,10 +238,6 @@ export interface UnknownWebhookEvent {
   data: unknown;
 }
 
-// The order follows the backend's `WEBHOOK_EVENTS` (src/cli/openapi/webhooks.ts), minus
-// `endpoint.verification`; keep WebhookEventMap and the handler's callbacks in the same order.
-// events.test.ts checks the set against spec/openapi.json, which cannot check the order (the
-// spec's `webhooks` object is serialised alphabetically).
 export const WEBHOOK_EVENT_TYPES = [
   'checkout.session.completed', 'checkout.session.expired', 'checkout.session.canceled',
   'order.paid', 'order.expired', 'order.duplicate_payment',

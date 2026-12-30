@@ -16,7 +16,6 @@ async function serve(app: express.Express) {
   return { base, close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
-/** Records the error an Express error handler receives, answering 500. */
 function catchErrors(app: express.Express, errors: string[]) {
   app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     errors.push(error.message);
@@ -24,12 +23,10 @@ function catchErrors(app: express.Express, errors: string[]) {
   });
 }
 
-// Every behaviour below holds on both majors the peer range (`express >=4`) allows.
 describe.each([
   ['Express 5', express],
   ['Express 4', express4 as typeof express],
 ])('%s', (_, framework) => {
-  // Review Focus 2: the handler reads the raw stream itself.
   it('verifies a webhook from the raw request stream', async () => {
     const onOrderPaid = vi.fn();
     const app = framework();
@@ -52,8 +49,6 @@ describe.each([
     expect(response.status).toBe(200);
   });
 
-  // F24: a global parser for another content type leaves the JSON webhook's stream untouched
-  // (Express 4's body-parser still sets req.body = {}), so the bridge reads it itself.
   it('verifies a JSON webhook behind global express.urlencoded() and express.text()', async () => {
     const onTestEvent = vi.fn();
     const app = framework();
@@ -115,7 +110,6 @@ describe.each([
     expect(bad.status).toBe(403);
   });
 
-  // F11: Express's own req/res reach createSession (req.user and friends set by earlier middleware).
   it('passes { req, res } to createSession', async () => {
     const app = framework();
     app.use((req: express.Request & { user?: string }, _res: express.Response, next: express.NextFunction) => {

@@ -11,8 +11,6 @@ export function isLoopbackUrl(url: string): boolean {
   } catch {
     return false;
   }
-  // WHATWG URL parsing always keeps the brackets on an IPv6 hostname (`new URL('http://[::1]/')
-  // .hostname === '[::1]'`, never the bare `::1`), so there is no unbracketed form to check.
   if (hostname === 'localhost' || hostname === '[::1]') return true;
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
   if (!match) return false;

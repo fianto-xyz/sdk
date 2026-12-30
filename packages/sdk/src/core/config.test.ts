@@ -48,7 +48,7 @@ it('reports missing credentials before an unparseable baseUrl, as before the net
 });
 
 it('never echoes credentials or userinfo from an unparseable baseUrl', () => {
-  const evil = 'https://user:hunter2@[::1'; // unparseable: unterminated IPv6 literal
+  const evil = 'https://user:hunter2@[::1';
   expect(() => resolveConfig({ ...base, baseUrl: evil })).toThrow(FiantoError);
   let message = '';
   try {
@@ -74,7 +74,6 @@ it('refuses to hold a secret in a browser unless told to', () => {
   expect(resolveConfig({ ...base, dangerouslyAllowBrowser: true }).browser).toBe(true);
 });
 
-// C15: a Web Worker has no window or document, but its bundle ships to the visitor all the same.
 it('refuses to hold a secret in a browser Web Worker unless told to', () => {
   vi.stubGlobal('self', globalThis);
   vi.stubGlobal('WorkerGlobalScope', function WorkerGlobalScope() {});

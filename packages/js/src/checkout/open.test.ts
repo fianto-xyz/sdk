@@ -53,7 +53,6 @@ it('opens the named popup synchronously, then navigates it', async () => {
   await expect(promise).resolves.toEqual({ status: 'succeeded', session_id: 'fian_cs_1' });
 });
 
-// Review Focus 1
 it.each([
   ['another window', () => window, ORIGIN, { type: MESSAGE_TYPE, session_id: 'fian_cs_1', status: 'succeeded' }],
   ['another origin', () => popup, 'https://evil.test', { type: MESSAGE_TYPE, session_id: 'fian_cs_1', status: 'succeeded' }],
@@ -91,8 +90,6 @@ it('resolves closed_by_payer without navigating when the loading popup was close
   expect(popup.location.replace).not.toHaveBeenCalled();
 });
 
-// D1: COOP `same-origin` on the opener severs the popup the moment it navigates to checkout —
-// `popup.closed` reads true while the payer is still paying in it.
 it('resolves unreachable, and warns once naming the COOP fix, when the popup is cut off right after navigating', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const first = openCheckout({ session: SESSION });
@@ -113,7 +110,6 @@ it('resolves unreachable, and warns once naming the COOP fix, when the popup is 
   expect(warn).toHaveBeenCalledOnce();
 });
 
-// Review Focus 2
 it('falls back to a redirect when the popup is blocked', async () => {
   open.mockReturnValue(null);
   const assign = vi.fn();
@@ -132,7 +128,6 @@ it('rejects PopupBlockedError without creating a session when fallback is none',
   expect(session).not.toHaveBeenCalled();
 });
 
-// Review Focus 3
 it('keeps a checkout route error code handed over as a session (fetch().then((r) => r.json()))', async () => {
   const error = await openCheckout({ session: async () => ({ error: { code: 'payment_in_progress', message: 'm' } }) as never }).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(CheckoutSessionError);
@@ -165,7 +160,6 @@ it('allows http on localhost for development', async () => {
   await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalledWith('http://localhost:3003/c/x'));
 });
 
-// Review Focus 4
 it('resolves the previous checkout as closed when a new one starts', async () => {
   const first = openCheckout({ session: SESSION });
   await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalled());
@@ -241,14 +235,13 @@ it('a popup-blocked call supersedes an older pending call', async () => {
   expect(popup.location.replace).not.toHaveBeenCalled();
 });
 
-// Review Focus 5
 it('a blocked call whose session loads after a newer call does not navigate the page', async () => {
   const assign = vi.fn();
   vi.stubGlobal('location', { ...window.location, assign });
   let releaseFirst!: (s: { id: string; url: string }) => void;
-  open.mockReturnValueOnce(null); // first call: popup blocked → redirect fallback
+  open.mockReturnValueOnce(null);
   const first = openCheckout({ session: () => new Promise((resolve) => { releaseFirst = resolve; }) });
-  const second = openCheckout({ session: SESSION }); // second call: real popup
+  const second = openCheckout({ session: SESSION });
   await vi.waitFor(() => expect(popup.location.replace).toHaveBeenCalledWith(SESSION.url));
   releaseFirst({ id: 'fian_cs_old', url: 'https://pay.fianto.test/c/old' });
   await expect(first).resolves.toEqual({ status: 'closed', reason: 'superseded', session_id: 'fian_cs_old' });
@@ -257,7 +250,6 @@ it('a blocked call whose session loads after a newer call does not navigate the 
   await expect(second).resolves.toEqual({ status: 'succeeded', session_id: 'fian_cs_1' });
 });
 
-// D4
 it('focusCheckout brings the open popup to the front, from the loading page until it settles', async () => {
   expect(focusCheckout()).toBe(false);
   let release!: (session: typeof SESSION) => void;
@@ -279,7 +271,6 @@ it('focusCheckout is false once the popup is closed, and after a failed session'
   expect(focusCheckout()).toBe(false);
 });
 
-// F5: only the public API leaves the `.` entry.
 it('exports only the public API', async () => {
   expect(Object.keys(await import('../index.js')).sort()).toEqual([
     'CheckoutSessionError',

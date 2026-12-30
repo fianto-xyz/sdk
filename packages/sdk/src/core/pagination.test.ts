@@ -1,9 +1,5 @@
 import { PagePromise } from './pagination.js';
 
-// Cursors here are strings, not numbers: `PagePromise` isn't generic over the cursor's wire
-// type (fix round 1, item 4) — every list() normalises to `Page<T>`'s opaque string before a
-// page ever reaches this class, so testing it against a realistic string cursor is what actually
-// exercises the class as resources use it, not just as it happens to be implemented.
 function pager(pages: Record<string, { items: number[]; next_cursor: string | null }>) {
   const seen: Array<string | undefined> = [];
   const promise = new PagePromise<number>(async (cursor) => {
@@ -31,7 +27,6 @@ it('iterates every item across pages', async () => {
   expect(seen).toEqual([undefined, '4', '2']);
 });
 
-// Review Focus 5: a full last page yields a cursor, then an empty page.
 it('stops on an empty page after a full one', async () => {
   const { promise, seen } = pager({ first: { items: [2, 1], next_cursor: '1' }, '1': { items: [], next_cursor: null } });
   const all: number[] = [];

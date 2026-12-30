@@ -76,8 +76,6 @@ describe('sign', () => {
     expect(curlLine).toContain(`--data-binary '@${odd.replace("'", "'\\''")}'`);
   });
 
-  // C4: every value interpolated into the printed curl command goes through the same
-  // POSIX shell-quote helper, so a hostile --id can't break out of its quoting.
   it('single-quotes a webhook-id header containing a quote, $(...), a space and a newline (C4)', async () => {
     const lines: string[] = [];
     const output = { out: (l: string) => lines.push(l), err: (l: string) => lines.push(l) };
@@ -95,9 +93,6 @@ describe('sign', () => {
     const output = { out: (l: string) => lines.push(l), err: (l: string) => lines.push(l) };
     await sign({ payload: file, secret, id: dangerousId, timestamp: 1_790_000_000 }, output);
     const curlLine = lines.find((l) => l.startsWith('curl '))!;
-    // The named risk is a copy-paste into a POSIX shell, not specifically bash — run it under
-    // `sh` (dash on this box, a stricter POSIX shell than bash) with curl stubbed to a no-op
-    // (no network in tests) but otherwise the exact printed line, unmodified.
     execFileSync('sh', ['-c', `curl() { :; }\n${curlLine}\n`]);
     expect(existsSync(marker)).toBe(false);
   });

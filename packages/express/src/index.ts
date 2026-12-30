@@ -17,8 +17,6 @@ export interface ExpressContext {
 }
 
 function isPayloadTooLargeError(error: unknown): boolean {
-  // Brand-based, cross-copy-safe check (see isFiantoError): PayloadTooLargeError extends
-  // @fianto/sdk's FiantoError, so instanceof would fail across a dual-package install.
   return isFiantoError(error) && error.name === 'PayloadTooLargeError';
 }
 

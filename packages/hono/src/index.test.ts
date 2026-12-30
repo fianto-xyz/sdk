@@ -27,7 +27,6 @@ it('mounts the checkout handler', async () => {
   expect(response.status).toBe(204);
 });
 
-// F11: the Hono Context (c.env, c.var, c.req) reaches createSession.
 it('passes the Hono Context to createSession', async () => {
   const app = new Hono<{ Bindings: { SHOP: string } }>().post('/checkout', checkout({
     createSession: async (_request, c) => new Response(`${c.env.SHOP}:${c.req.header('x-user')}`),

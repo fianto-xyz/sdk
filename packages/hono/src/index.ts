@@ -15,7 +15,6 @@ export function webhooks(options: WebhookHandlerOptions = {}): (c: Context) => P
  * the Hono Context (`c.env`, `c.var`, …); pass your app's Env as the type argument to type it:
  * `checkout<{ Bindings: Bindings }>({ … })`.
  */
-// `any` matches Hono's own default for Context's Env, so an untyped app keeps `c.env: any`.
 export function checkout<E extends Env = any>(options: CheckoutHandlerOptions<Context<E>>): (c: Context<E>) => Promise<Response> {
   const handler = createCheckoutHandler(options);
   return (c) => handler(c.req.raw, c);

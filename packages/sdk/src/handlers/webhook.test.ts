@@ -5,7 +5,6 @@ import { createWebhookHandler } from './webhook.js';
 
 const secret = `whsec_${randomBytes(32).toString('base64')}`;
 
-// Runs even when the test above it throws, so a stubbed env var never leaks into later tests.
 afterEach(() => { vi.unstubAllEnvs(); });
 
 async function post(event: object, init: { secret?: string; method?: string } = {}) {
@@ -197,7 +196,6 @@ it('does not treat inherited property names as event types', async () => {
   expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'toString' }));
 });
 
-/** A body stream that records whether anything pulled from it. */
 function trackedBody(chunks: Uint8Array[]) {
   const state = { pulled: 0, canceled: false };
   const stream = new ReadableStream<Uint8Array>({
@@ -206,7 +204,7 @@ function trackedBody(chunks: Uint8Array[]) {
       if (next) controller.enqueue(next); else controller.close();
     },
     cancel() { state.canceled = true; },
-  }, { highWaterMark: 0 }); // pull only when read, so `pulled` counts real reads
+  }, { highWaterMark: 0 });
   return { stream, state };
 }
 
@@ -214,7 +212,6 @@ function streamed(headers: Record<string, string>, stream: ReadableStream<Uint8A
   return new Request('https://shop.test/api/webhooks/fianto', { method: 'POST', headers, body: stream, duplex: 'half' } as RequestInit);
 }
 
-// C1: an unauthenticated request cannot make the handler read (and hold) a large body.
 it.each([
   ['no signature headers', {}],
   ['a stale timestamp', { 'webhook-id': 'evt_x', 'webhook-timestamp': '1000', 'webhook-signature': 'v1,AAAA' }],
