@@ -52,6 +52,27 @@ it('keeps going when the local server is down', async () => {
   expect(lines.some((l) => l.startsWith('✗ order.paid evt_y'))).toBe(true);
 });
 
+it.each([
+  ...[301, 302, 303, 307, 308].map((status) => [String(status), () => new Response(null, { status, headers: { location: 'https://elsewhere.example/wh?token=hidden' } })] as const),
+  ['an opaque redirect', () => ({ type: 'opaqueredirect', status: 0 }) as Response] as const,
+])('never follows a redirect (%s): says so, keeps the target out of the output and goes on with the next event', async (_, redirect) => {
+  const { run, lines, posted, fetch } = setup([{ items: [ev('evt_r', 7), ev('evt_s', 8)] }]);
+  fetch.mockResolvedValueOnce(redirect());
+  await run();
+  expect(fetch.mock.calls.map(([url, init]) => [url, init.redirect])).toEqual([['http://localhost:3000/wh', 'manual'], ['http://localhost:3000/wh', 'manual']]);
+  expect(posted).toEqual(['evt_s']);
+  expect(lines.filter((line) => line.includes('evt_r'))).toEqual([expect.stringMatching(/^✗ order\.paid evt_r .*redirect.*not followed.*--forward-to/)]);
+  expect(lines.join('\n')).not.toContain('elsewhere.example');
+  expect(lines.some((line) => line.startsWith('→ 200 order.paid evt_s'))).toBe(true);
+});
+
+it.each([304, 404, 500])('prints a %s answer as before: it is no redirect to another URL', async (status) => {
+  const { run, lines, fetch } = setup([{ items: [ev('evt_t', 8)] }]);
+  fetch.mockResolvedValueOnce(new Response(null, { status }));
+  await run();
+  expect(lines).toContain(`→ ${status} order.paid evt_t 0ms`);
+});
+
 describe('eventsTail extra coverage', () => {
   it('rejects a --forward-to that is not http(s) before ever calling the API', async () => {
     const client = { events: { list: vi.fn() } };

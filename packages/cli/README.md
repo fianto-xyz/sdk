@@ -116,6 +116,8 @@ Forwarding events from the last 5m to http://localhost:3000/api/webhooks/fianto 
 - **What's forwarded is the delivery envelope fianto itself would send** — `id`, `type`,
   `timestamp`, `network` (as the API returned it, so a handler built for `devnet` accepts events
   tailed from the devnet sandbox; omitted if the API item has none), `data` — not the `list`/`get` shape (which also carries `object: "event"`).
+- **A redirect is never followed**: a signed event goes only to the URL you pass. It prints
+  `✗ <type> <id> redirect not followed: set --forward-to to the final URL`, and the tail goes on.
 - **A failed poll** (API or network error) prints `✗ poll failed: <message>` and tries again after
   `--interval`; the tail keeps running.
 - **Each event id is forwarded once, oldest first** — within a single poll and across polls for

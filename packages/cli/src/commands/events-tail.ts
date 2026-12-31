@@ -33,6 +33,12 @@ function toDeliveryEnvelope(event: FiantoEvent): { id: string; type: string; tim
   };
 }
 
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+function isRedirect(response: Response): boolean {
+  return response.type === 'opaqueredirect' || REDIRECTS.has(response.status);
+}
+
 async function forwardEvent(
   event: FiantoEvent,
   secret: string,
@@ -42,7 +48,11 @@ async function forwardEvent(
   const { body, headers } = await signWebhook({ event: toDeliveryEnvelope(event), secret });
   const startedAt = deps.now();
   try {
-    const response = await deps.fetch(forwardTo, { method: 'POST', headers, body });
+    const response = await deps.fetch(forwardTo, { method: 'POST', headers, body, redirect: 'manual' });
+    if (isRedirect(response)) {
+      deps.output.out(`✗ ${event.type} ${event.id} redirect not followed: set --forward-to to the final URL`);
+      return;
+    }
     const elapsedMs = deps.now() - startedAt;
     deps.output.out(`→ ${response.status} ${event.type} ${event.id} ${elapsedMs}ms`);
   } catch (error) {
